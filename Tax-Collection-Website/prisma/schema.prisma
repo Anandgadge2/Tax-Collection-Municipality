@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OfficerRole {
+  ADMIN
+  TAX_COLLECTOR
+  AUDITOR
+}
+
+enum PropertyUsage {
+  RESIDENTIAL
+  COMMERCIAL_SHOP
+  INDUSTRIAL
+  MIXED_USE
+}
+
+enum TaxCategory {
+  PROPERTY_TAX
+  SHOP_RENT_TAX
+  WATER_TAX
+  TRADE_LICENSE
+}
+
+enum TaxStatus {
+  PENDING
+  OVERDUE
+  PAID
+}
+
+enum PaymentChannel {
+  WHATSAPP
+  OFFICER_COUNTER
+}
+
+enum ChatSender {
+  USER
+  BOT
+}
+
+model Officer {
+  id           String      @id @default(cuid())
+  employeeId   String      @unique
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         OfficerRole @default(TAX_COLLECTOR)
+  wardAssigned String?
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  collections  Payment[]
+  auditLogs    AuditLog[]
+}
+
+model Citizen {
+  id         String      @id @default(cuid())
+  citizenId  String      @unique
+  name       String
+  phone      String      @unique
+  email      String?
+  address    String
+  wardNo     String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  properties Property[]
+  taxRecords TaxRecord[]
+  payments   Payment[]
+
+  @@index([phone])
+  @@index([wardNo])
+}
+
+model Property {
+  id             String        @id @default(cuid())
+  parcelOrShopNo String        @unique
+  citizenId      String
+  citizen        Citizen       @relation(fields: [citizenId], references: [id], onDelete: Restrict)
+  wardNo         String
+  zone           String
+  usageType      PropertyUsage
+  areaSqFt       Float
+  address        String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  taxRecords     TaxRecord[]
+
+  @@index([citizenId])
+  @@index([wardNo, usageType])
+}
+
+model TaxRecord {
+  id            String      @id @default(cuid())
+  citizenId     String
+  citizen       Citizen     @relation(fields: [citizenId], references: [id], onDelete: Restrict)
+  propertyId    String
+  property      Property    @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  assessmentId  String      @unique
+  category      TaxCategory
+  title         String
+  financialYear String
+  baseAmount    Decimal     @db.Decimal(12, 2)
+  penaltyAmount Decimal     @default(0) @db.Decimal(12, 2)
+  rebateAmount  Decimal     @default(0) @db.Decimal(12, 2)
+  totalAmount   Decimal     @db.Decimal(12, 2)
+  dueDate       DateTime
+  status        TaxStatus   @default(PENDING)
+  payment       Payment?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([citizenId, status])
+  @@index([propertyId])
+  @@index([financialYear, category])
+}
+
+model Payment {
+  id                   String         @id @default(cuid())
+  citizenId            String
+  citizen              Citizen        @relation(fields: [citizenId], references: [id], onDelete: Restrict)
+  taxRecordId          String         @unique
+  taxRecord            TaxRecord      @relation(fields: [taxRecordId], references: [id], onDelete: Restrict)
+  collectedByOfficerId String?
+  collectedByOfficer   Officer?       @relation(fields: [collectedByOfficerId], references: [id], onDelete: SetNull)
+  amount               Decimal        @db.Decimal(12, 2)
+  channel              PaymentChannel
+  transactionRef       String         @unique
+  gatewayRef           String?
+  status               String         @default("SUCCESS")
+  paidAt               DateTime       @default(now())
+  invoice              Invoice?
+
+  @@index([citizenId])
+  @@index([channel, paidAt])
+}
+
+model Invoice {
+  id                    String   @id @default(cuid())
+  paymentId             String   @unique
+  payment               Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoiceNumber         String   @unique
+  acknowledgementNumber String   @unique
+  receiptNumber         String   @unique
+  snapshotJson          Json
+  issuedAt              DateTime @default(now())
+
+  @@index([invoiceNumber])
+  @@index([acknowledgementNumber])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  officerId  String?
+  officer    Officer? @relation(fields: [officerId], references: [id], onDelete: SetNull)
+  actorType  String
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model WhatsAppSession {
+  id            String        @id @default(cuid())
+  phone         String        @unique
+  step          String        @default("IDLE")
+  selectedTaxId String?
+  updatedAt     DateTime      @updatedAt
+  messages      ChatMessage[]
+}
+
+model ChatMessage {
+  id        String          @id @default(cuid())
+  sessionId String
+  session   WhatsAppSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    ChatSender
+  text      String
+  metadata  Json?
+  createdAt DateTime        @default(now())
+
+  @@index([sessionId])
+}
