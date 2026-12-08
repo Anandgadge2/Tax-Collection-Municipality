@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import {
   MessageCircle,
   Send,
@@ -12,6 +12,8 @@ import {
   ReceiptText,
   AlertCircle,
   Radio,
+  Minus,
+  Maximize2,
 } from "lucide-react";
 
 interface QuickReply {
@@ -122,7 +124,23 @@ export default function WhatsAppBotWidget({
     DEFAULT_QUICK_REPLIES
   );
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isDraggable, setIsDraggable] = useState(false);
+  const [sizeMode, setSizeMode] = useState<"minimized" | "default">("default");
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragConstraintsRef = useRef<HTMLDivElement | null>(null);
+  const dragControls = useDragControls();
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () => {
+      setIsDraggable(mq.matches);
+      if (!mq.matches) setSizeMode("default");
+    };
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const citizensQuery = useQuery({
     queryKey: ["citizens"],
@@ -155,9 +173,11 @@ export default function WhatsAppBotWidget({
 
   const loadHistory = async (targetPhone: string) => {
     if (!targetPhone) return;
+    setRefreshing(true);
     try {
       const res = await fetch(
-        `/api/whatsapp/chat?phone=${encodeURIComponent(targetPhone)}`
+        `/api/whatsapp/chat?phone=${encodeURIComponent(targetPhone)}`,
+        { cache: "no-store" }
       );
       if (res.ok) {
         const data = await res.json();
@@ -172,7 +192,13 @@ export default function WhatsAppBotWidget({
       }
     } catch {
       // ignore initial history load error
+    } finally {
+      setRefreshing(false);
     }
+  };
+
+  const handleRefreshSimulator = async () => {
+    await Promise.all([citizensQuery.refetch(), loadHistory(phone)]);
   };
 
   useEffect(() => {
@@ -254,6 +280,11 @@ export default function WhatsAppBotWidget({
     }
   };
 
+  const sizeClasses =
+    isDraggable && sizeMode === "minimized"
+      ? "h-[82vh] max-h-[620px] sm:h-auto sm:w-[340px]"
+      : "h-[82vh] max-h-[620px] sm:h-[580px] sm:w-[400px]";
+
   return (
     <>
       {!hideFloatingButton && (
@@ -270,55 +301,107 @@ export default function WhatsAppBotWidget({
         </motion.button>
       )}
 
+      <div
+        ref={dragConstraintsRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-3 z-50"
+      />
+
       <AnimatePresence>
         {open && (
           <motion.div
             role="dialog"
             aria-label="Citizen WhatsApp Simulator"
+            drag={isDraggable}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={dragConstraintsRef}
+            dragElastic={0.05}
+            dragMomentum={false}
             initial={{ opacity: 0, y: 20, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-x-3 bottom-3 z-50 flex h-[82vh] max-h-[620px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[580px] sm:w-[400px]"
+            className={`fixed inset-x-3 bottom-3 z-50 flex max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-[width,height] duration-200 ease-out sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-none ${sizeClasses}`}
           >
             {/* Header */}
-            <div className="bg-emerald-800 px-4 py-3 text-white">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-emerald-800">
+            <div className="bg-emerald-800 px-3.5 py-3 text-white sm:px-4">
+              <div
+                onPointerDown={(e) => {
+                  if (isDraggable) dragControls.start(e);
+                }}
+                className={`flex items-center justify-between gap-2 ${isDraggable
+                  ? "cursor-grab select-none active:cursor-grabbing"
+                  : ""
+                  }`}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-emerald-800 shadow-2xs">
                     WA
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <h4 className="truncate text-sm font-semibold text-white">
                         Citizen WhatsApp Simulator
                       </h4>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-100">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-red-400/50">
                         <Radio className="h-2.5 w-2.5" aria-hidden="true" />
                         LIVE
                       </span>
                     </div>
-                    <p className="truncate text-[11px] text-emerald-100">
+                    <p className="truncate text-[11px] text-emerald-100/90">
                       Pay taxes, start sessions &amp; send enquiries
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="flex shrink-0 items-center gap-0.5"
+                >
                   <button
                     type="button"
-                    onClick={() => loadHistory(phone)}
+                    onClick={handleRefreshSimulator}
+                    disabled={refreshing}
                     title="Refresh Chat History"
                     aria-label="Refresh chat history"
-                    className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
                   >
-                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSizeMode((m) =>
+                        m === "minimized" ? "default" : "minimized"
+                      )
+                    }
+                    title={
+                      sizeMode === "minimized"
+                        ? "Restore Simulator"
+                        : "Minimise Simulator"
+                    }
+                    aria-label={
+                      sizeMode === "minimized"
+                        ? "Restore WhatsApp simulator"
+                        : "Minimise WhatsApp simulator"
+                    }
+                    className="hidden h-7 w-7 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex"
+                  >
+                    {sizeMode === "minimized" ? (
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
                   </button>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
                     title="Close Simulator"
                     aria-label="Close WhatsApp simulator"
-                    className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -326,7 +409,8 @@ export default function WhatsAppBotWidget({
               </div>
 
               {/* Citizen Phone Switcher */}
-              <div className="mt-2.5 flex items-center gap-1.5">
+              {sizeMode !== "minimized" && (
+                <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
                 <label
                   htmlFor="wa-citizen-select"
                   className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
@@ -340,7 +424,7 @@ export default function WhatsAppBotWidget({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+9198..."
-                    className="flex-1 rounded-lg bg-emerald-900 px-2.5 py-1 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
+                    className="min-w-0 flex-1 rounded-lg bg-emerald-900 px-2.5 py-1.5 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
                   />
                 ) : (
                   <select
@@ -351,7 +435,7 @@ export default function WhatsAppBotWidget({
                       setQuickReplies(DEFAULT_QUICK_REPLIES);
                       setPhone(e.target.value);
                     }}
-                    className="flex-1 rounded-lg bg-emerald-900 px-2 py-1 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                    className="min-w-0 flex-1 truncate rounded-lg bg-emerald-900 px-2 py-1.5 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
                   >
                     {citizens.length === 0 ? (
                       <option value={phone}>{phone}</option>
@@ -370,14 +454,17 @@ export default function WhatsAppBotWidget({
                     setCustomPhoneMode((v) => !v);
                     setMessages([]);
                   }}
-                  className="shrink-0 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
+                  className="shrink-0 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
                 >
                   {customPhoneMode ? "List" : "Custom"}
                 </button>
               </div>
+              )}
             </div>
 
-            {/* Messages */}
+            {sizeMode !== "minimized" && (
+              <>
+                {/* Messages */}
             <div
               ref={scrollRef}
               className="flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-3.5"
@@ -394,18 +481,16 @@ export default function WhatsAppBotWidget({
               {messages.map((m) => (
                 <div
                   key={m.id}
-                  className={`flex flex-col ${
-                    m.sender === "USER" ? "items-end" : "items-start"
-                  }`}
+                  className={`flex flex-col ${m.sender === "USER" ? "items-end" : "items-start"
+                    }`}
                 >
                   <div
-                    className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
-                      m.sender === "USER"
-                        ? "rounded-tr-none bg-[#d9fdd3] text-slate-900"
-                        : m.isError
+                    className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${m.sender === "USER"
+                      ? "rounded-tr-none bg-[#d9fdd3] text-slate-900"
+                      : m.isError
                         ? "rounded-tl-none border border-rose-200 bg-rose-50 text-rose-800"
                         : "rounded-tl-none bg-white text-slate-800"
-                    }`}
+                      }`}
                   >
                     {m.isError && (
                       <div className="mb-1 flex items-center gap-1 font-semibold text-rose-700">
@@ -486,7 +571,7 @@ export default function WhatsAppBotWidget({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type 'view taxes', 'pay 1', 'enquiry'..."
-                className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
               <button
                 type="submit"
@@ -497,6 +582,8 @@ export default function WhatsAppBotWidget({
                 <Send className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

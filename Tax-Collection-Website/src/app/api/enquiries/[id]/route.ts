@@ -49,71 +49,92 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const enquiry = await tx.citizenEnquiry.update({
-        where: { id: existing.id },
-        data: {
-          status: nextStatus ?? existing.status,
-          officerNotes: officerNotes !== undefined ? officerNotes : existing.officerNotes,
-          resolvedByOfficerId: officer.officerId,
-        },
-        include: {
-          citizen: {
-            select: { id: true, citizenId: true, name: true, phone: true, wardNo: true },
-          },
-          resolvedByOfficer: {
-            select: { name: true, employeeId: true },
-          },
-        },
-      });
+    const updated = await prisma.$transaction(
+      async (tx) => {
+        const [enquiry, session] = await Promise.all([
+          tx.citizenEnquiry.update({
+            where: { id: existing.id },
+            data: {
+              status: nextStatus ?? existing.status,
+              officerNotes:
+                officerNotes !== undefined
+                  ? officerNotes
+                  : existing.officerNotes,
+              resolvedByOfficerId: officer.officerId,
+            },
+            include: {
+              citizen: {
+                select: {
+                  id: true,
+                  citizenId: true,
+                  name: true,
+                  phone: true,
+                  wardNo: true,
+                },
+              },
+              resolvedByOfficer: {
+                select: { name: true, employeeId: true },
+              },
+            },
+          }),
+          notifyWhatsApp
+            ? tx.whatsAppSession.upsert({
+                where: { phone: existing.phone },
+                update: {},
+                create: { phone: existing.phone, step: "MENU" },
+              })
+            : Promise.resolve(null),
+        ]);
 
-      if (notifyWhatsApp) {
-        const session = await tx.whatsAppSession.upsert({
-          where: { phone: enquiry.phone },
-          update: {},
-          create: { phone: enquiry.phone, step: "MENU" },
-        });
+        const postOps: Promise<unknown>[] = [
+          tx.auditLog.create({
+            data: {
+              officerId: officer.officerId,
+              actorType: "OFFICER",
+              action: "ENQUIRY_UPDATED",
+              entityType: "CitizenEnquiry",
+              entityId: enquiry.id,
+              details: {
+                enquiryCode: enquiry.enquiryCode,
+                previousStatus: existing.status,
+                newStatus: enquiry.status,
+                notifyWhatsApp,
+              },
+            },
+          }),
+        ];
 
-        const msgText =
-          `*Officer Update (${enquiry.enquiryCode})*\n` +
-          `Status: *${enquiry.status}*\n` +
-          `Handled By: ${officer.name} (${officer.employeeId})\n` +
-          (enquiry.officerNotes ? `Note: ${enquiry.officerNotes}` : "");
+        if (notifyWhatsApp && session) {
+          const msgText =
+            `*Officer Update (${enquiry.enquiryCode})*\n` +
+            `Status: *${enquiry.status}*\n` +
+            `Handled By: ${officer.name} (${officer.employeeId})\n` +
+            (enquiry.officerNotes ? `Note: ${enquiry.officerNotes}` : "");
 
-        await tx.chatMessage.create({
-          data: {
-            sessionId: session.id,
-            sender: "BOT",
-            text: msgText.replace(/[^\x09\x0A\x0D\x20-\x7E]/g, ""),
-            metadata: {
-              quickReplies: [
-                { label: "Check Enquiry Status", value: "enquiry status" },
-                { label: "View Taxes & Dues", value: "view taxes" },
-                { label: "Main Menu", value: "menu" },
-              ],
-            } as unknown as Prisma.InputJsonValue,
-          },
-        });
-      }
+          postOps.push(
+            tx.chatMessage.create({
+              data: {
+                sessionId: session.id,
+                sender: "BOT",
+                text: msgText.replace(/[^\x09\x0A\x0D\x20-\x7E]/g, ""),
+                metadata: {
+                  quickReplies: [
+                    { label: "Check Enquiry Status", value: "enquiry status" },
+                    { label: "View Taxes & Dues", value: "view taxes" },
+                    { label: "Main Menu", value: "menu" },
+                  ],
+                } as unknown as Prisma.InputJsonValue,
+              },
+            })
+          );
+        }
 
-      await tx.auditLog.create({
-        data: {
-          officerId: officer.officerId,
-          actorType: "OFFICER",
-          action: "ENQUIRY_UPDATED",
-          entityType: "CitizenEnquiry",
-          entityId: enquiry.id,
-          details: {
-            enquiryCode: enquiry.enquiryCode,
-            previousStatus: existing.status,
-            newStatus: enquiry.status,
-            notifyWhatsApp,
-          },
-        },
-      });
+        await Promise.all(postOps);
 
-      return enquiry;
-    });
+        return enquiry;
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
     return NextResponse.json({ success: true, enquiry: updated }, { headers });
   } catch (err) {

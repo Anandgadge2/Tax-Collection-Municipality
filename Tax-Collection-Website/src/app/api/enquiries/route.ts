@@ -25,7 +25,9 @@ export async function GET(req: Request) {
   const search = (searchParams.get("search") || "").trim();
 
   const where: Prisma.CitizenEnquiryWhereInput = {
-    ...(status !== "ALL" ? { status: status as EnquiryStatus } : {}),
+    ...(status === "ALL"
+      ? { status: { not: "CLOSED" } }
+      : { status: status as EnquiryStatus }),
     ...(search
       ? {
           OR: [

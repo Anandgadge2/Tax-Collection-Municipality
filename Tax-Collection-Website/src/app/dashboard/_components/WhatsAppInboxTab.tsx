@@ -90,6 +90,70 @@ const ENQUIRY_STATUS_STYLE: Record<EnquiryItem["status"], string> = {
   CLOSED: "border-slate-300 bg-slate-100 text-slate-700",
 };
 
+const BOT_STATE_META: Record<
+  string,
+  { label: string; style: string; dot: string }
+> = {
+  IDLE: {
+    label: "Idle",
+    style: "border-slate-200 bg-slate-100 text-slate-700",
+    dot: "bg-slate-400",
+  },
+  MENU: {
+    label: "Main Menu",
+    style: "border-blue-200 bg-blue-50 text-blue-800",
+    dot: "bg-blue-600",
+  },
+  SELECT_TAX: {
+    label: "Selecting Tax",
+    style: "border-sky-200 bg-sky-50 text-sky-800",
+    dot: "bg-sky-600",
+  },
+  CONFIRM_PAY: {
+    label: "Confirming Pay",
+    style: "border-amber-200 bg-amber-50 text-amber-800",
+    dot: "bg-amber-600",
+  },
+  COMPLETED: {
+    label: "Payment Done",
+    style: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    dot: "bg-emerald-600",
+  },
+  SELECT_ENQUIRY_CATEGORY: {
+    label: "Enquiry Topic",
+    style: "border-violet-200 bg-violet-50 text-violet-800",
+    dot: "bg-violet-600",
+  },
+  ENQUIRY_INPUT: {
+    label: "Writing Enquiry",
+    style: "border-violet-200 bg-violet-50 text-violet-800",
+    dot: "bg-violet-600",
+  },
+  UNLINKED: {
+    label: "Unregistered",
+    style: "border-rose-200 bg-rose-50 text-rose-800",
+    dot: "bg-rose-600",
+  },
+};
+
+function getBotStateMeta(step: string) {
+  return (
+    BOT_STATE_META[step] ?? {
+      label: step.replace(/_/g, " "),
+      style: "border-slate-200 bg-slate-100 text-slate-700",
+      dot: "bg-slate-500",
+    }
+  );
+}
+
+function formatLastMessagePreview(text: string): string {
+  return text
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\s*\n+\s*/g, " • ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export default function WhatsAppInboxTab({
   onOpenSimulator,
 }: WhatsAppInboxTabProps) {
@@ -328,11 +392,11 @@ export default function WhatsAppInboxTab({
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-7 text-xs font-semibold text-slate-700 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               >
-                <option value="ALL">All Statuses</option>
+                <option value="ALL">All Active</option>
                 <option value="OPEN">Open</option>
                 <option value="IN_REVIEW">In Review</option>
                 <option value="RESOLVED">Resolved</option>
-                <option value="CLOSED">Closed</option>
+                <option value="CLOSED">Closed Archive</option>
               </select>
             </div>
           </div>
@@ -432,8 +496,8 @@ export default function WhatsAppInboxTab({
       </section>
 
       {/* Active WhatsApp Sessions */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-4 flex items-center justify-between">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <MessageCircle
               className="h-4 w-4 text-emerald-700"
@@ -442,6 +506,9 @@ export default function WhatsAppInboxTab({
             <h3 className="text-sm font-bold text-slate-900">
               Live Citizen WhatsApp Sessions
             </h3>
+            <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700 tabular-nums">
+              {sessions.length}
+            </span>
           </div>
           <span className="text-xs text-slate-500">
             Click View Chat to inspect history &amp; send officer updates
@@ -453,41 +520,66 @@ export default function WhatsAppInboxTab({
             No active WhatsApp sessions recorded yet.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="px-3.5 py-2.5 font-semibold">Citizen &amp; Phone</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Bot State</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Messages</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Last Message</th>
-                  <th className="px-3.5 py-2.5 font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sessions.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50">
-                    <td className="px-3.5 py-3">
-                      <div className="font-semibold text-slate-900">
-                        {s.citizen ? s.citizen.name : "Unregistered Citizen"}
+          <>
+            {/* Mobile Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+              {sessions.map((s) => {
+                const stateMeta = getBotStateMeta(s.step);
+                const preview = s.lastMessage?.text
+                  ? formatLastMessagePreview(s.lastMessage.text)
+                  : "";
+                return (
+                  <div
+                    key={s.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-slate-900">
+                          {s.citizen ? s.citizen.name : "Unregistered Citizen"}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] text-emerald-700">
+                          {s.phone}
+                          {s.citizen ? ` • ${s.citizen.wardNo}` : ""}
+                        </div>
                       </div>
-                      <div className="font-mono text-[11px] text-emerald-700">
-                        {s.phone}
-                        {s.citizen ? ` • ${s.citizen.wardNo}` : ""}
-                      </div>
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800">
-                        {s.step}
+                      <span
+                        title={`Bot State: ${s.step}`}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${stateMeta.style}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${stateMeta.dot}`}
+                        />
+                        {stateMeta.label}
                       </span>
-                    </td>
-                    <td className="px-3.5 py-3 font-mono font-semibold text-slate-700 tabular-nums">
-                      {s.messageCount}
-                    </td>
-                    <td className="max-w-xs truncate px-3.5 py-3 text-slate-600">
-                      {s.lastMessage?.text || "—"}
-                    </td>
-                    <td className="px-3.5 py-3">
+                    </div>
+
+                    <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-white p-2.5">
+                      {preview ? (
+                        <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-700">
+                          <span
+                            className={`mr-1.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                              s.lastMessage?.sender === "BOT"
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {s.lastMessage?.sender === "BOT" ? "Bot" : "Citizen"}
+                          </span>
+                          {preview}
+                        </p>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          No messages yet
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
+                        {s.messageCount} messages
+                      </span>
                       <button
                         type="button"
                         onClick={() => setActiveSessionId(s.id)}
@@ -496,12 +588,105 @@ export default function WhatsAppInboxTab({
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>View Chat</span>
                       </button>
-                    </td>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop & Tablet Table (md+) */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] text-left text-xs">
+                <thead className="border-y border-slate-200 bg-slate-50 text-slate-700">
+                  <tr>
+                    <th className="px-3.5 py-2.5 font-bold">
+                      Citizen &amp; Phone
+                    </th>
+                    <th className="px-3.5 py-2.5 font-bold">Bot State</th>
+                    <th className="px-3.5 py-2.5 font-bold">Messages</th>
+                    <th className="px-3.5 py-2.5 font-bold">Last Message</th>
+                    <th className="px-3.5 py-2.5 text-right font-bold">
+                      Action
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sessions.map((s) => {
+                    const stateMeta = getBotStateMeta(s.step);
+                    const preview = s.lastMessage?.text
+                      ? formatLastMessagePreview(s.lastMessage.text)
+                      : "";
+                    return (
+                      <tr key={s.id} className="align-top hover:bg-slate-50/80">
+                        <td className="px-3.5 py-3">
+                          <div className="font-semibold text-slate-900">
+                            {s.citizen
+                              ? s.citizen.name
+                              : "Unregistered Citizen"}
+                          </div>
+                          <div className="font-mono text-[11px] text-emerald-700">
+                            {s.phone}
+                            {s.citizen ? ` • ${s.citizen.wardNo}` : ""}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3 whitespace-nowrap">
+                          <span
+                            title={`Raw Bot State: ${s.step}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${stateMeta.style}`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${stateMeta.dot}`}
+                            />
+                            {stateMeta.label}
+                          </span>
+                          <div className="mt-1 font-mono text-[10px] text-slate-500">
+                            {s.step}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3 font-mono font-semibold text-slate-800 tabular-nums">
+                          {s.messageCount}
+                        </td>
+                        <td className="max-w-sm px-3.5 py-3">
+                          {preview ? (
+                            <p
+                              title={preview}
+                              className="line-clamp-2 text-[11px] leading-relaxed text-slate-700"
+                            >
+                              <span
+                                className={`mr-1.5 inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                  s.lastMessage?.sender === "BOT"
+                                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                                    : "bg-slate-100 text-slate-700 ring-1 ring-slate-200"
+                                }`}
+                              >
+                                {s.lastMessage?.sender === "BOT"
+                                  ? "Bot"
+                                  : "Citizen"}
+                              </span>
+                              {preview}
+                            </p>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setActiveSessionId(s.id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>View Chat</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

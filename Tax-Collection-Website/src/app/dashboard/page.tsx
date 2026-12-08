@@ -71,6 +71,8 @@ export default function OfficerDashboardPage() {
   const queryClient = useQueryClient();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const isSidebarExpanded = !sidebarCollapsed || sidebarHovered;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("list");
   const [sortConfig, setSortConfig] = useState<{
@@ -452,18 +454,18 @@ export default function OfficerDashboardPage() {
     icon: typeof BarChart3;
     badge?: number;
   }[] = [
-    { id: "analytics", label: "Data Analytics", icon: BarChart3 },
-    { id: "taxes", label: "Tax Assessments", icon: LayoutDashboard },
-    {
-      id: "whatsapp",
-      label: "WhatsApp & Enquiries",
-      icon: Inbox,
-      badge: openEnquiriesCount,
-    },
-    { id: "properties", label: "Property & Shops", icon: Building2 },
-    { id: "invoices", label: "Receipts & Invoices", icon: ReceiptText },
-    { id: "storage", label: "Cloudinary Vault", icon: Cloud },
-  ];
+      { id: "analytics", label: "Data Analytics", icon: BarChart3 },
+      { id: "taxes", label: "Tax Assessments", icon: LayoutDashboard },
+      {
+        id: "whatsapp",
+        label: "WhatsApp & Enquiries",
+        icon: Inbox,
+        badge: openEnquiriesCount,
+      },
+      { id: "properties", label: "Property & Shops", icon: Building2 },
+      { id: "invoices", label: "Receipts & Invoices", icon: ReceiptText },
+      { id: "storage", label: "Cloudinary Vault", icon: Cloud },
+    ];
 
   const isRefreshing =
     analyticsQuery.isFetching ||
@@ -473,140 +475,169 @@ export default function OfficerDashboardPage() {
 
   return (
     <div className="flex min-h-screen scroll-smooth bg-slate-50 text-slate-900">
-      {/* Collapsible Executive Light Sidebar (Desktop) */}
+      {/* Collapsible + Hover-to-Expand Executive Light Sidebar (Desktop) */}
       <aside
         aria-label="Primary Sidebar Navigation"
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r border-slate-200 bg-white transition-all duration-300 lg:flex ${
-          sidebarCollapsed ? "w-[76px] px-2.5 py-5" : "w-[268px] px-4 py-5"
+        onMouseEnter={() => {
+          if (sidebarCollapsed) setSidebarHovered(true);
+        }}
+        onMouseLeave={() => setSidebarHovered(false)}
+        className={`sticky top-0 z-40 hidden h-screen shrink-0 flex-col justify-between border-r border-slate-200 bg-white py-5 transition-all duration-200 ease-out lg:flex ${
+          isSidebarExpanded ? "w-[268px] px-4" : "w-[76px] px-2.5"
         }`}
       >
-        <button
-          type="button"
-          onClick={() => setSidebarCollapsed((c) => !c)}
-          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="absolute -right-3.5 top-7 z-40 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-        >
-          {sidebarCollapsed ? (
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
-
-        <div className="space-y-5">
-          {/* Brand Header */}
-          <div
-            className={`flex items-center border-b border-slate-100 pb-4 ${
-              sidebarCollapsed ? "justify-center" : "gap-3"
-            }`}
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-sm font-bold tracking-tight text-white shadow-xs">
-              CT
-            </div>
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <div className="truncate text-sm font-bold leading-tight text-slate-900">
-                  CivicTax Portal
-                </div>
-                <div className="truncate text-[11px] font-medium text-slate-600">
-                  Municipal Officer Desk
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Navigation */}
-          <div className="space-y-1.5">
-            {!sidebarCollapsed && (
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Command Modules
-              </p>
-            )}
-            <nav className="space-y-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    title={item.label}
-                    className={`flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                      sidebarCollapsed ? "justify-center px-0" : ""
-                    } ${
-                      active
-                        ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 shadow-2xs"
-                        : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Icon
-                        aria-hidden="true"
-                        className={`h-4 w-4 shrink-0 ${
-                          active ? "text-emerald-700" : "text-slate-500"
-                        }`}
-                      />
-                      {!sidebarCollapsed && (
-                        <span className="truncate">{item.label}</span>
-                      )}
-                    </span>
-                    {!sidebarCollapsed &&
-                      item.badge !== undefined &&
-                      item.badge > 0 && (
-                        <span className="ml-2 rounded-full bg-blue-700 px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums">
-                          {item.badge}
-                        </span>
-                      )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Footer Officer Profile & Sign Out */}
-        <div className="space-y-3 border-t border-slate-200 pt-4">
-          {!sidebarCollapsed ? (
-            <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-                {officer?.name?.charAt(0) || "O"}
-              </div>
-              <div className="min-w-0">
-                <div className="truncate font-semibold text-slate-900">
-                  {officer?.name}
-                </div>
-                <div className="truncate font-mono text-[10px] text-slate-600">
-                  {officer?.employeeId} • {officer?.role}
-                </div>
-                <div className="text-[10px] font-semibold text-emerald-800">
-                  Ward: {officer?.wardAssigned || "ALL"}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div
-              title={`${officer?.name} (${officer?.role})`}
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white"
-            >
-              {officer?.name?.charAt(0) || "O"}
-            </div>
-          )}
-
           <button
             type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
-              sidebarCollapsed ? "px-0" : "px-3"
-            }`}
+            onClick={() => {
+              if (isSidebarExpanded) {
+                setSidebarCollapsed(true);
+                setSidebarHovered(false);
+              } else {
+                setSidebarCollapsed(false);
+              }
+            }}
+            title={isSidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            aria-label={
+              isSidebarExpanded ? "Collapse sidebar" : "Expand sidebar"
+            }
+            className="absolute -right-3.5 top-7 z-40 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           >
-            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {!sidebarCollapsed && <span>Sign Out</span>}
+            {isSidebarExpanded ? (
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
-        </div>
-      </aside>
+
+          <div className="space-y-5">
+            {/* Brand Header */}
+            <div
+              className={`flex items-center border-b border-slate-100 pb-4 ${
+                isSidebarExpanded ? "gap-3" : "justify-center"
+              }`}
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-sm font-bold tracking-tight text-white shadow-xs">
+                CT
+              </div>
+              {isSidebarExpanded && (
+                <div className="min-w-0">
+                  <div className="truncate whitespace-nowrap text-sm font-bold leading-tight text-slate-900">
+                    CivicTax Portal
+                  </div>
+                  <div className="truncate whitespace-nowrap text-[11px] font-medium text-slate-600">
+                    Municipal Officer Desk
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Navigation */}
+            <div className="space-y-1.5">
+              {isSidebarExpanded && (
+                <p className="whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Command Modules
+                </p>
+              )}
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id)}
+                      aria-label={item.label}
+                      className={`group relative flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                        !isSidebarExpanded ? "justify-center px-0" : ""
+                      } ${
+                        active
+                          ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 shadow-2xs"
+                          : "text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900 hover:ring-1 hover:ring-emerald-200/70 hover:shadow-2xs"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon
+                          aria-hidden="true"
+                          className={`h-4 w-4 shrink-0 transition-all duration-150 ${
+                            active
+                              ? "text-emerald-700"
+                              : "text-slate-500 group-hover:scale-105 group-hover:text-emerald-700"
+                          }`}
+                        />
+                        {isSidebarExpanded && (
+                          <span className="truncate whitespace-nowrap transition-transform duration-150 group-hover:translate-x-0.5">
+                            {item.label}
+                          </span>
+                        )}
+                      </span>
+
+                      {isSidebarExpanded &&
+                        item.badge !== undefined &&
+                        item.badge > 0 && (
+                          <span className="ml-2 shrink-0 rounded-full bg-blue-700 px-2 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums transition-transform duration-150 group-hover:scale-105">
+                            {item.badge}
+                          </span>
+                        )}
+
+                      {!isSidebarExpanded &&
+                        item.badge !== undefined &&
+                        item.badge > 0 && (
+                          <span
+                            aria-label={`${item.badge} open`}
+                            className="absolute right-2.5 top-2 h-2 w-2 rounded-full bg-blue-700 ring-2 ring-white"
+                          />
+                        )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>
+
+          {/* Footer Officer Profile & Sign Out */}
+          <div className="space-y-3 border-t border-slate-200 pt-4">
+            {isSidebarExpanded ? (
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                  {officer?.name?.charAt(0) || "O"}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate whitespace-nowrap font-semibold text-slate-900">
+                    {officer?.name}
+                  </div>
+                  <div className="truncate whitespace-nowrap font-mono text-[10px] text-slate-600">
+                    {officer?.employeeId} • {officer?.role}
+                  </div>
+                  <div className="whitespace-nowrap text-[10px] font-semibold text-emerald-800">
+                    Ward: {officer?.wardAssigned || "ALL"}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                title={`${officer?.name} (${officer?.role})`}
+                className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white"
+              >
+                {officer?.name?.charAt(0) || "O"}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
+                !isSidebarExpanded ? "px-0" : "px-3"
+              }`}
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {isSidebarExpanded && (
+                <span className="whitespace-nowrap">Sign Out</span>
+              )}
+            </button>
+          </div>
+        </aside>
 
       {/* Mobile & Tablet Slide-Over Sidebar Drawer */}
       <AnimatePresence>
@@ -667,18 +698,16 @@ export default function OfficerDashboardPage() {
                             setActiveTab(item.id);
                             setMobileMenuOpen(false);
                           }}
-                          className={`flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold transition ${
-                            active
-                              ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 shadow-2xs"
-                              : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
-                          }`}
+                          className={`flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold transition ${active
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 shadow-2xs"
+                            : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+                            }`}
                         >
                           <span className="flex items-center gap-3">
                             <Icon
                               aria-hidden="true"
-                              className={`h-4 w-4 shrink-0 ${
-                                active ? "text-emerald-700" : "text-slate-500"
-                              }`}
+                              className={`h-4 w-4 shrink-0 ${active ? "text-emerald-700" : "text-slate-500"
+                                }`}
                             />
                             <span>{item.label}</span>
                           </span>
@@ -730,39 +759,93 @@ export default function OfficerDashboardPage() {
       <div className="flex min-w-0 flex-1 flex-col scroll-smooth">
         {/* Sticky Top Bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation sidebar"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 lg:hidden"
-              >
-                <Menu className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">
-                  Municipality Officer Command Center
-                </h1>
-                <p className="truncate text-xs text-slate-600">
-                  <span className="font-semibold text-emerald-800 lg:hidden">
-                    {officer?.name} ({officer?.role}) •{" "}
-                  </span>
-                  Citizens submit payments &amp; enquiries via WhatsApp •
-                  Officers manage updates here
-                </p>
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
+            {/* Top Row: Menu + Title + Mobile Quick Utility Icons */}
+            <div className="flex items-center justify-between gap-2.5 md:min-w-0">
+              <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open navigation sidebar"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 lg:hidden"
+                >
+                  <Menu className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-[15px] font-bold leading-snug tracking-tight text-slate-900 sm:text-lg">
+                    Municipality Officer Command Center
+                  </h1>
+                </div>
+              </div>
+
+              {/* Mobile-only Top-Right Utility Actions (Refresh + Logout) */}
+              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  aria-label="Refresh ledger data"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`h-4 w-4 text-emerald-700 ${isRefreshing ? "animate-spin" : ""
+                      }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Logout"
+                  title="Logout"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Mobile-only Balanced 2-Column Primary Action Bar */}
+            <div className="grid grid-cols-2 gap-2 md:hidden">
               <button
                 type="button"
                 onClick={() => setBotOpen((v) => !v)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
-                  botOpen
-                    ? "border-emerald-700 bg-emerald-50 text-emerald-800"
-                    : "border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
-                }`}
+                className={`inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${botOpen
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  : "border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
+                  }`}
+              >
+                <MessageCircle
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {botOpen ? "Close Simulator" : "WhatsApp Sim"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBotOpen(false);
+                  setFormError("");
+                  setShowAddModal(true);
+                }}
+                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Add Tax</span>
+              </button>
+            </div>
+
+            {/* Tablet & Desktop Action Bar */}
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              <button
+                type="button"
+                onClick={() => setBotOpen((v) => !v)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${botOpen
+                  ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                  : "border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
+                  }`}
               >
                 <MessageCircle
                   className="h-3.5 w-3.5 shrink-0"
@@ -774,6 +857,7 @@ export default function OfficerDashboardPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setBotOpen(false);
                   setFormError("");
                   setShowAddModal(true);
                 }}
@@ -791,11 +875,10 @@ export default function OfficerDashboardPage() {
               >
                 <RefreshCw
                   aria-hidden="true"
-                  className={`h-3.5 w-3.5 shrink-0 text-emerald-700 ${
-                    isRefreshing ? "animate-spin" : ""
-                  }`}
+                  className={`h-3.5 w-3.5 shrink-0 text-emerald-700 ${isRefreshing ? "animate-spin" : ""
+                    }`}
                 />
-                <span className="hidden sm:inline">Refresh</span>
+                <span>Refresh</span>
               </button>
 
               <button
@@ -805,7 +888,7 @@ export default function OfficerDashboardPage() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 lg:hidden"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Logout</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -830,7 +913,8 @@ export default function OfficerDashboardPage() {
                 ₹{summary.totalDue.toLocaleString("en-IN")}
               </p>
               <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                {summary.pendingCount} unpaid bill(s)
+                {summary.pendingCount}{" "}
+                {summary.pendingCount === 1 ? "unpaid bill" : "unpaid bills"}
               </p>
             </div>
 
@@ -850,7 +934,10 @@ export default function OfficerDashboardPage() {
                 ₹{summary.totalPaid.toLocaleString("en-IN")}
               </p>
               <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                {summary.paidCount} settled invoice(s)
+                {summary.paidCount}{" "}
+                {summary.paidCount === 1
+                  ? "settled invoice"
+                  : "settled invoices"}
               </p>
             </div>
 
@@ -907,7 +994,20 @@ export default function OfficerDashboardPage() {
             <AnalyticsOverviewTab
               analytics={analyticsQuery.data}
               taxes={rawTaxes}
-              onOpenTaxes={() => setActiveTab("taxes")}
+              onOpenTaxes={() => {
+                setCategoryFilter("ALL");
+                setStatusFilter("ALL");
+                setSearchQuery("");
+                setTaxPage(1);
+                setActiveTab("taxes");
+              }}
+              onDrillDownTaxes={(filters) => {
+                setCategoryFilter(filters.category ?? "ALL");
+                setStatusFilter(filters.status ?? "ALL");
+                setSearchQuery(filters.search ?? "");
+                setTaxPage(1);
+                setActiveTab("taxes");
+              }}
               onOpenWhatsAppInbox={() => setActiveTab("whatsapp")}
               onCollect={(id) => collectMutation.mutate(id)}
               collectPending={collectMutation.isPending}
@@ -982,11 +1082,10 @@ export default function OfficerDashboardPage() {
                       onClick={() => setViewMode("list")}
                       title="List View"
                       aria-label="List View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${
-                        viewMode === "list"
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "list"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <List className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -995,11 +1094,10 @@ export default function OfficerDashboardPage() {
                       onClick={() => setViewMode("grid")}
                       title="Grid View"
                       aria-label="Grid View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${
-                        viewMode === "grid"
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "grid"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1029,13 +1127,12 @@ export default function OfficerDashboardPage() {
                               </h3>
                             </div>
                             <span
-                              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                                isPaid
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                  : isOverdue
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${isPaid
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : isOverdue
                                   ? "border-amber-200 bg-amber-50 text-amber-800"
                                   : "border-sky-200 bg-sky-50 text-sky-800"
-                              }`}
+                                }`}
                             >
                               {isPaid ? (
                                 <CheckCircle2
@@ -1236,20 +1333,19 @@ export default function OfficerDashboardPage() {
                                   Base ₹{tax.baseAmount.toLocaleString("en-IN")}
                                   {tax.penaltyAmount > 0
                                     ? ` + Pen ₹${tax.penaltyAmount.toLocaleString(
-                                        "en-IN"
-                                      )}`
+                                      "en-IN"
+                                    )}`
                                     : ""}
                                 </div>
                               </td>
                               <td className="px-4 py-3.5 whitespace-nowrap">
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
-                                    isPaid
-                                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                      : isOverdue
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${isPaid
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                    : isOverdue
                                       ? "border-amber-200 bg-amber-50 text-amber-800"
                                       : "border-sky-200 bg-sky-50 text-sky-800"
-                                  }`}
+                                    }`}
                                 >
                                   {isPaid ? (
                                     <CheckCircle2
@@ -1349,13 +1445,12 @@ export default function OfficerDashboardPage() {
                           </div>
 
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                              isPaid
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : isOverdue
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${isPaid
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : isOverdue
                                 ? "border-amber-200 bg-amber-50 text-amber-800"
                                 : "border-sky-200 bg-sky-50 text-sky-800"
-                            }`}
+                              }`}
                           >
                             {isPaid ? (
                               <CheckCircle2
@@ -1515,11 +1610,10 @@ export default function OfficerDashboardPage() {
                       onClick={() => setViewMode("list")}
                       title="List View"
                       aria-label="List View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${
-                        viewMode === "list"
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "list"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <List className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1528,11 +1622,10 @@ export default function OfficerDashboardPage() {
                       onClick={() => setViewMode("grid")}
                       title="Grid View"
                       aria-label="Grid View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${
-                        viewMode === "grid"
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-900"
-                      }`}
+                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "grid"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-900"
+                        }`}
                     >
                       <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1750,13 +1843,12 @@ export default function OfficerDashboardPage() {
                               {tr.assessmentId}
                             </span>
                             <span
-                              className={`font-mono font-semibold tabular-nums ${
-                                tr.status === "PAID"
-                                  ? "text-emerald-700"
-                                  : tr.status === "OVERDUE"
+                              className={`font-mono font-semibold tabular-nums ${tr.status === "PAID"
+                                ? "text-emerald-700"
+                                : tr.status === "OVERDUE"
                                   ? "text-amber-700"
                                   : "text-sky-700"
-                              }`}
+                                }`}
                             >
                               ₹{tr.totalAmount.toLocaleString("en-IN")} (
                               {tr.status})

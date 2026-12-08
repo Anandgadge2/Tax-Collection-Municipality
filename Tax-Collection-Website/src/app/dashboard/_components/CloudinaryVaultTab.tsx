@@ -99,24 +99,14 @@ export default function CloudinaryVaultTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Cloudinary Municipal Media Vault
-          </h2>
-          <p className="text-xs text-slate-600">
-            Upload property deeds, shop inspection photos, tax notices, and
-            archived receipts directly to Cloudinary.
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800">
-          <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>
-            Cloudinary Active ({vaultQuery.data?.cloudName || "angjrtu9"} /{" "}
-            {vaultQuery.data?.folder || "civictax-municipal"})
-          </span>
-        </div>
+      <div>
+        <h2 className="text-base font-bold text-slate-900">
+          Cloudinary Municipal Media Vault
+        </h2>
+        <p className="text-xs text-slate-600">
+          Upload property deeds, shop inspection photos, tax notices, and
+          archived receipts directly to Cloudinary.
+        </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">

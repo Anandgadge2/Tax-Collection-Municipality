@@ -2,21 +2,27 @@
 
 import {
   ArrowRight,
+  ArrowUpRight,
   Landmark,
   MessageCircle,
   TrendingUp,
-  CheckCircle2,
   Clock,
   AlertTriangle,
 } from "lucide-react";
 import AnalyticsPieChart from "@/components/AnalyticsPieChart";
-import CivicScene3D from "@/components/CivicScene3D";
 import { AnalyticsData, TaxRecordItem } from "../types";
+
+export interface TaxDrillDownFilters {
+  category?: string;
+  status?: string;
+  search?: string;
+}
 
 interface AnalyticsOverviewTabProps {
   analytics: AnalyticsData | undefined;
   taxes: TaxRecordItem[];
   onOpenTaxes: () => void;
+  onDrillDownTaxes?: (filters: TaxDrillDownFilters) => void;
   onOpenWhatsAppInbox: () => void;
   onCollect: (taxRecordId: string) => void;
   collectPending: boolean;
@@ -31,20 +37,28 @@ const LABEL_MAP: Record<string, string> = {
 
 export default function AnalyticsOverviewTab({
   analytics,
-  taxes,
   onOpenTaxes,
+  onDrillDownTaxes,
   onOpenWhatsAppInbox,
   onCollect,
   collectPending,
 }: AnalyticsOverviewTabProps) {
   if (!analytics) {
     return (
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="h-64 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-64 animate-pulse rounded-2xl bg-slate-200" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/70" />
+        <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/70" />
       </div>
     );
   }
+
+  const drillDown = (filters: TaxDrillDownFilters) => {
+    if (onDrillDownTaxes) {
+      onDrillDownTaxes(filters);
+    } else {
+      onOpenTaxes();
+    }
+  };
 
   const propCat = analytics.categories.find(
     (c) => c.category === "PROPERTY_TAX"
@@ -57,41 +71,28 @@ export default function AnalyticsOverviewTab({
     (c) => c.category === "TRADE_LICENSE"
   );
 
-  const sceneBlocks = analytics.categories.map((cat) => {
-    const hasOverdue = taxes.some(
-      (t) => t.category === cat.category && t.status === "OVERDUE"
-    );
-    const status =
-      cat.due === 0 && cat.collected > 0
-        ? "PAID"
-        : hasOverdue
-          ? "OVERDUE"
-          : "PENDING";
-    return { category: cat.category, status };
-  });
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold tracking-tight text-slate-950">
             Revenue Analytics &amp; Collector Review
           </h2>
-          <p className="text-xs text-slate-600">
+          <p className="hidden text-xs text-slate-600 md:block">
             Real-time breakdown across Citizen WhatsApp settlements, Officer
             Counter collections, ward performance, and active enquiries.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
             onClick={onOpenWhatsAppInbox}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:px-3.5"
           >
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">
               WhatsApp Inbox ({analytics.overview.openEnquiriesCount} open)
             </span>
           </button>
@@ -99,31 +100,32 @@ export default function AnalyticsOverviewTab({
           <button
             type="button"
             onClick={onOpenTaxes}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-900 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:px-3.5"
           >
-            <span>Open Tax Assessments</span>
+            <span className="truncate">Open Tax Assessments</span>
             <ArrowRight
-              className="h-3.5 w-3.5 text-emerald-700"
+              className="h-3.5 w-3.5 shrink-0 text-emerald-700"
               aria-hidden="true"
             />
           </button>
         </div>
       </div>
 
-      {/* Collection Rate & Category Breakdown */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
-          <div className="flex items-center justify-between">
+      {/* Row 1: High-Contrast Collection Rate & Category Recovery Grid */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left: Collection Rate + Exact Ledger Split + Channel Split */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                 Overall Collection Rate
               </p>
-              <h3 className="mt-1 text-3xl font-bold text-slate-900 tabular-nums">
+              <h3 className="mt-1 font-mono text-3xl font-bold text-slate-950 tabular-nums">
                 {analytics.overview.collectionRate}%
               </h3>
             </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-              <TrendingUp className="h-6 w-6" aria-hidden="true" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <TrendingUp className="h-5 w-5" aria-hidden="true" />
             </div>
           </div>
 
@@ -133,103 +135,165 @@ export default function AnalyticsOverviewTab({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label="Overall municipal tax collection rate"
-            className="mt-4 h-3 w-full overflow-hidden rounded-full bg-slate-100"
+            className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-200"
           >
             <div
-              className="h-full rounded-full bg-emerald-600 transition-all duration-500"
+              className="h-full rounded-full bg-emerald-700 transition-all duration-500"
               style={{
                 width: `${analytics.overview.collectionRate}%`,
               }}
             />
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-              <div className="text-slate-600">Total Billed</div>
-              <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 tabular-nums">
+          {/* 2x2 Exact Ledger Grid with Fast Status Drill-Downs */}
+          <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={onOpenTaxes}
+              className="group rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                <span>Total Billed</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-slate-700" aria-hidden="true" />
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold text-slate-950 tabular-nums">
                 ₹{analytics.overview.totalBilled.toLocaleString("en-IN")}
               </div>
-            </div>
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3">
-              <div className="text-amber-800">Overdue Arrears</div>
-              <div className="mt-0.5 font-mono text-sm font-bold text-amber-900 tabular-nums">
+            </button>
+
+            <button
+              type="button"
+              onClick={() => drillDown({ status: "PAID" })}
+              className="group rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-900">
+                <span>Collected</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold text-emerald-900 tabular-nums">
+                ₹{analytics.overview.totalCollected.toLocaleString("en-IN")}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => drillDown({ status: "PENDING" })}
+              className="group rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-left transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold text-sky-900">
+                <span>Pending Dues</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-sky-700" aria-hidden="true" />
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold text-sky-950 tabular-nums">
+                ₹{analytics.overview.totalPending.toLocaleString("en-IN")}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => drillDown({ status: "OVERDUE" })}
+              className="group rounded-xl border border-amber-300 bg-amber-50 p-3 text-left transition hover:border-amber-400 hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-900">
+                <span>Overdue Arrears</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
+              </div>
+              <div className="mt-1 font-mono text-sm font-bold text-amber-950 tabular-nums">
                 ₹{analytics.overview.totalOverdue.toLocaleString("en-IN")}
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Channel Split */}
-          <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 text-xs">
-            <p className="font-semibold text-slate-800">
-              Channel Split (Citizen WhatsApp vs. Officer Counter)
+          <div className="mt-4 space-y-2 border-t border-slate-200 pt-3.5 text-xs">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              Settlement Channel Split
             </p>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800">
-                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
+                <MessageCircle className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                 WhatsApp Citizen Pay ({analytics.channels.whatsapp.count} txns)
               </span>
-              <span className="font-mono font-bold text-slate-900 tabular-nums">
+              <span className="font-mono font-bold text-slate-950 tabular-nums">
                 ₹{analytics.channels.whatsapp.amount.toLocaleString("en-IN")}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 font-medium text-blue-800">
-                <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-blue-900">
+                <Landmark className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
                 Officer Counter ({analytics.channels.counter.count} txns)
               </span>
-              <span className="font-mono font-bold text-slate-900 tabular-nums">
+              <span className="font-mono font-bold text-slate-950 tabular-nums">
                 ₹{analytics.channels.counter.amount.toLocaleString("en-IN")}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Revenue by Tax Category */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
-          <h3 className="text-sm font-bold text-slate-900">
-            Revenue by Tax Category (Collected vs. Due)
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-600">
-            Recovery progress across Property Tax, Shop Rent Tax, Water, and
-            Trade Licenses.
-          </p>
+        {/* Right: Revenue by Tax Category with Fast Category Drill-Down */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-950">
+                Revenue by Tax Category (Collected vs. Due)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Click any category to drill down into its tax assessments.
+              </p>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 tabular-nums">
+              {analytics.overview.totalAssessments} bills
+            </span>
+          </div>
 
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-2.5">
             {analytics.categories.map((cat) => {
               const total = cat.collected + cat.due;
               const pct =
                 total > 0 ? Math.round((cat.collected / total) * 100) : 0;
               return (
-                <div key={cat.category} className="space-y-1.5">
+                <button
+                  key={cat.category}
+                  type="button"
+                  onClick={() => drillDown({ category: cat.category })}
+                  className="group block w-full rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-800">
-                      {LABEL_MAP[cat.category] || cat.category}{" "}
-                      <span className="font-normal text-slate-500">
-                        ({cat.count} bills)
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-900">
+                      <span>{LABEL_MAP[cat.category] || cat.category}</span>
+                      <span className="font-mono text-[11px] font-medium text-slate-600">
+                        ({cat.count})
                       </span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-emerald-700"
+                        aria-hidden="true"
+                      />
                     </span>
-                    <span className="font-mono text-slate-600 tabular-nums">
-                      <strong className="text-emerald-700">
+                    <span className="font-mono text-slate-700 tabular-nums">
+                      <strong className="text-emerald-800">
                         ₹{cat.collected.toLocaleString("en-IN")}
                       </strong>{" "}
-                      / ₹{total.toLocaleString("en-IN")} ({pct}%)
+                      / ₹{total.toLocaleString("en-IN")}{" "}
+                      <span className="ml-1 rounded bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-900 ring-1 ring-slate-200">
+                        {pct}%
+                      </span>
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full rounded-full bg-emerald-600 transition-all duration-500"
+                      className="h-full rounded-full bg-emerald-700 transition-all duration-500"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
       </div>
 
-      {/* Pie Diagrams Row */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      {/* Row 2: Pie Diagrams */}
+      <div className="grid gap-4 lg:grid-cols-2">
         <AnalyticsPieChart
           title="Tax Distribution by Category"
           subtitle="Total billed share across Property, Shop Rent, Water & Trade License"
@@ -280,7 +344,7 @@ export default function AnalyticsOverviewTab({
             {
               label: "Pending Dues",
               value: analytics.overview.totalPending,
-              color: "#38bdf8",
+              color: "#0284c7",
             },
             {
               label: "Overdue Arrears",
@@ -291,43 +355,64 @@ export default function AnalyticsOverviewTab({
         />
       </div>
 
-      {/* Ward Performance & Priority Overdue Follow-ups */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Ward-Wise Breakdown */}
+      {/* Row 3: Ward Performance & Priority Overdue Follow-Ups */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Ward-Wise Breakdown with Fast Ward Drill-Down */}
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
-          <h3 className="mb-3 text-sm font-bold text-slate-900">
-            Ward-Wise Collection Summary
-          </h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-950">
+                Ward-Wise Collection Summary
+              </h3>
+              <p className="text-[11px] text-slate-600">
+                Select a ward row to inspect its assessments.
+              </p>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 tabular-nums">
+              {analytics.wards.length} wards
+            </span>
+          </div>
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <thead className="border-y border-slate-200 bg-slate-100/80 text-slate-700">
               <tr>
-                <th className="px-3 py-2.5 font-semibold">Ward</th>
-                <th className="px-3 py-2.5 font-semibold">Units</th>
-                <th className="px-3 py-2.5 font-semibold">Collected</th>
-                <th className="px-3 py-2.5 font-semibold">Due</th>
-                <th className="px-3 py-2.5 font-semibold">Rate</th>
+                <th className="px-3 py-2.5 font-bold">Ward</th>
+                <th className="px-3 py-2.5 font-bold">Units</th>
+                <th className="px-3 py-2.5 font-bold">Collected</th>
+                <th className="px-3 py-2.5 font-bold">Due</th>
+                <th className="px-3 py-2.5 text-right font-bold">Rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/70">
               {analytics.wards.map((w) => {
                 const wTotal = w.collected + w.due;
                 const wPct =
                   wTotal > 0 ? Math.round((w.collected / wTotal) * 100) : 0;
                 return (
-                  <tr key={w.wardNo} className="hover:bg-slate-50">
-                    <td className="px-3 py-2.5 font-semibold text-slate-900">
-                      {w.wardNo}
+                  <tr
+                    key={w.wardNo}
+                    onClick={() => drillDown({ search: w.wardNo })}
+                    className="cursor-pointer transition hover:bg-emerald-50/50"
+                  >
+                    <td className="px-3 py-2.5 font-bold text-slate-950">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{w.wardNo}</span>
+                        {w.overdueCount > 0 && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                            {w.overdueCount} overdue
+                          </span>
+                        )}
+                      </span>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-600 tabular-nums">
+                    <td className="px-3 py-2.5 font-mono text-slate-700 tabular-nums">
                       {w.propertiesCount}
                     </td>
-                    <td className="px-3 py-2.5 font-mono font-semibold text-emerald-700 tabular-nums">
+                    <td className="px-3 py-2.5 font-mono font-bold text-emerald-800 tabular-nums">
                       ₹{w.collected.toLocaleString("en-IN")}
                     </td>
-                    <td className="px-3 py-2.5 font-mono font-semibold text-amber-800 tabular-nums">
+                    <td className="px-3 py-2.5 font-mono font-bold text-amber-900 tabular-nums">
                       ₹{w.due.toLocaleString("en-IN")}
                     </td>
-                    <td className="px-3 py-2.5 font-mono font-bold text-slate-800 tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-950 tabular-nums">
                       {wPct}%
                     </td>
                   </tr>
@@ -337,13 +422,24 @@ export default function AnalyticsOverviewTab({
           </table>
         </div>
 
-        {/* Priority Overdue & Pending Follow-up */}
+        {/* Priority Overdue & Pending Follow-up with Drill-Down + Quick Collect */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-6">
-          <h3 className="mb-3 text-sm font-bold text-slate-900">
-            Priority Follow-Up Accounts (Overdue &amp; High Value)
-          </h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-950">
+                Priority Follow-Up Accounts (Overdue &amp; High Value)
+              </h3>
+              <p className="text-[11px] text-slate-600">
+                Inspect account in ledger or settle directly at counter.
+              </p>
+            </div>
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-900 tabular-nums">
+              {analytics.priorityFollowUps.length} priority
+            </span>
+          </div>
+
           {analytics.priorityFollowUps.length === 0 ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center text-xs font-medium text-emerald-800">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-center text-xs font-semibold text-emerald-900">
               All municipal tax assessments are settled!
             </div>
           ) : (
@@ -351,18 +447,19 @@ export default function AnalyticsOverviewTab({
               {analytics.priorityFollowUps.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-slate-950">
                         {item.citizenName}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === "OVERDUE"
-                            ? "border border-amber-200 bg-amber-50 text-amber-800"
-                            : "border border-sky-200 bg-sky-50 text-sky-800"
-                          }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          item.status === "OVERDUE"
+                            ? "border border-amber-300 bg-amber-100 text-amber-950"
+                            : "border border-sky-300 bg-sky-100 text-sky-950"
+                        }`}
                       >
                         {item.status === "OVERDUE" ? (
                           <AlertTriangle
@@ -375,21 +472,29 @@ export default function AnalyticsOverviewTab({
                         {item.status}
                       </span>
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-slate-600">
+                    <div className="mt-0.5 font-mono text-[11px] text-slate-700">
                       {item.parcelOrShopNo} ({item.wardNo}) •{" "}
                       {item.citizenPhone}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-slate-900 tabular-nums">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
                       ₹{item.totalAmount.toLocaleString("en-IN")}
                     </span>
                     <button
                       type="button"
+                      onClick={() => drillDown({ search: item.assessmentId })}
+                      title="Inspect in Tax Assessments"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onCollect(item.id)}
                       disabled={collectPending}
-                      className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
+                      className="rounded-lg bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
                     >
                       Collect
                     </button>
@@ -400,8 +505,6 @@ export default function AnalyticsOverviewTab({
           )}
         </div>
       </div>
-
-
     </div>
   );
 }
