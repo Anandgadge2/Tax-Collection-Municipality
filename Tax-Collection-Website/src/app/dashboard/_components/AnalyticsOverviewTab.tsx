@@ -65,8 +65,8 @@ export default function AnalyticsOverviewTab({
       cat.due === 0 && cat.collected > 0
         ? "PAID"
         : hasOverdue
-        ? "OVERDUE"
-        : "PENDING";
+          ? "OVERDUE"
+          : "PENDING";
     return { category: cat.category, status };
   });
 
@@ -359,11 +359,10 @@ export default function AnalyticsOverviewTab({
                         {item.citizenName}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          item.status === "OVERDUE"
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === "OVERDUE"
                             ? "border border-amber-200 bg-amber-50 text-amber-800"
                             : "border border-sky-200 bg-sky-50 text-sky-800"
-                        }`}
+                          }`}
                       >
                         {item.status === "OVERDUE" ? (
                           <AlertTriangle
@@ -402,35 +401,7 @@ export default function AnalyticsOverviewTab({
         </div>
       </div>
 
-      {/* 3D District Status Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              3D Tax Category Settlement Overview
-            </h3>
-            <p className="text-xs text-slate-600">
-              Live Three.js district blocks colored by real-time PostgreSQL
-              settlement state
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-emerald-800">
-              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              Settled
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-sky-800">
-              <Clock className="h-3 w-3" aria-hidden="true" />
-              Pending
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-amber-800">
-              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              Overdue
-            </span>
-          </div>
-        </div>
-        <CivicScene3D taxes={sceneBlocks} compact />
-      </div>
+
     </div>
   );
 }
