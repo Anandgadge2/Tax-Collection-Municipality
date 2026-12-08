@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -33,20 +34,20 @@ import {
   FileCheck2,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Check,
   Plus,
   X,
   BarChart3,
   Filter,
   Menu,
   Pencil,
-  Inbox,
   AlertCircle,
 } from "lucide-react";
 import InvoiceModal, { InvoiceModalData } from "@/components/InvoiceModal";
 import WhatsAppBotWidget from "@/components/WhatsAppBotWidget";
 import Pagination from "@/components/Pagination";
 import AnalyticsOverviewTab from "./_components/AnalyticsOverviewTab";
-import WhatsAppInboxTab from "./_components/WhatsAppInboxTab";
 import EditTaxModal from "./_components/EditTaxModal";
 import CloudinaryVaultTab from "./_components/CloudinaryVaultTab";
 import {
@@ -61,7 +62,6 @@ import {
 type DashboardTab =
   | "analytics"
   | "taxes"
-  | "whatsapp"
   | "properties"
   | "invoices"
   | "storage";
@@ -83,7 +83,30 @@ export default function OfficerDashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("analytics");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [taxFilterOpen, setTaxFilterOpen] = useState(false);
+  const taxFilterRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    if (!taxFilterOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        taxFilterRef.current &&
+        !taxFilterRef.current.contains(e.target as Node)
+      ) {
+        setTaxFilterOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTaxFilterOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [taxFilterOpen]);
   const [taxPage, setTaxPage] = useState(1);
   const [propPage, setPropPage] = useState(1);
   const [invPage, setInvPage] = useState(1);
@@ -445,9 +468,6 @@ export default function OfficerDashboardPage() {
     );
   }
 
-  const openEnquiriesCount =
-    analyticsQuery.data?.overview?.openEnquiriesCount ?? 0;
-
   const navItems: {
     id: DashboardTab;
     label: string;
@@ -456,12 +476,6 @@ export default function OfficerDashboardPage() {
   }[] = [
       { id: "analytics", label: "Data Analytics", icon: BarChart3 },
       { id: "taxes", label: "Tax Assessments", icon: LayoutDashboard },
-      {
-        id: "whatsapp",
-        label: "WhatsApp & Enquiries",
-        icon: Inbox,
-        badge: openEnquiriesCount,
-      },
       { id: "properties", label: "Property & Shops", icon: Building2 },
       { id: "invoices", label: "Receipts & Invoices", icon: ReceiptText },
       { id: "storage", label: "Cloudinary Vault", icon: Cloud },
@@ -598,29 +612,41 @@ export default function OfficerDashboardPage() {
           {/* Footer Officer Profile & Sign Out */}
           <div className="space-y-3 border-t border-slate-200 pt-4">
             {isSidebarExpanded ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-                  {officer?.name?.charAt(0) || "O"}
+              <Link
+                href="/dashboard/profile"
+                title="View Officer Profile"
+                className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs transition hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                    {officer?.name?.charAt(0) || "O"}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate whitespace-nowrap font-semibold text-slate-900 group-hover:text-emerald-900">
+                      {officer?.name}
+                    </div>
+                    <div className="truncate whitespace-nowrap font-mono text-[10px] text-slate-600">
+                      {officer?.employeeId} • {officer?.role}
+                    </div>
+                    <div className="whitespace-nowrap text-[10px] font-semibold text-emerald-800">
+                      Ward: {officer?.wardAssigned || "ALL"}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="truncate whitespace-nowrap font-semibold text-slate-900">
-                    {officer?.name}
-                  </div>
-                  <div className="truncate whitespace-nowrap font-mono text-[10px] text-slate-600">
-                    {officer?.employeeId} • {officer?.role}
-                  </div>
-                  <div className="whitespace-nowrap text-[10px] font-semibold text-emerald-800">
-                    Ward: {officer?.wardAssigned || "ALL"}
-                  </div>
-                </div>
-              </div>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-700"
+                  aria-hidden="true"
+                />
+              </Link>
             ) : (
-              <div
-                title={`${officer?.name} (${officer?.role})`}
-                className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white"
+              <Link
+                href="/dashboard/profile"
+                title={`${officer?.name} (${officer?.role}) — View Profile`}
+                aria-label="View Officer Profile"
+                className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white ring-2 ring-transparent transition hover:ring-emerald-300 focus-visible:outline-none focus-visible:ring-emerald-600"
               >
                 {officer?.name?.charAt(0) || "O"}
-              </div>
+              </Link>
             )}
 
             <button
@@ -724,22 +750,32 @@ export default function OfficerDashboardPage() {
               </div>
 
               <div className="space-y-3 border-t border-slate-200 pt-4">
-                <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
-                    {officer?.name?.charAt(0) || "O"}
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs transition hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                      {officer?.name?.charAt(0) || "O"}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-slate-900 group-hover:text-emerald-900">
+                        {officer?.name}
+                      </div>
+                      <div className="truncate font-mono text-[10px] text-slate-600">
+                        {officer?.employeeId} • {officer?.role}
+                      </div>
+                      <div className="text-[10px] font-semibold text-emerald-800">
+                        Ward: {officer?.wardAssigned || "ALL"}
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="truncate font-semibold text-slate-900">
-                      {officer?.name}
-                    </div>
-                    <div className="truncate font-mono text-[10px] text-slate-600">
-                      {officer?.employeeId} • {officer?.role}
-                    </div>
-                    <div className="text-[10px] font-semibold text-emerald-800">
-                      Ward: {officer?.wardAssigned || "ALL"}
-                    </div>
-                  </div>
-                </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-emerald-700"
+                    aria-hidden="true"
+                  />
+                </Link>
 
                 <button
                   type="button"
@@ -895,99 +931,127 @@ export default function OfficerDashboardPage() {
         </header>
 
         <main className="mx-auto w-full max-w-7xl space-y-6 p-4 pb-24 sm:p-6 lg:p-8">
-          {/* 4 KPI Cards */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                  Pending / Overdue
+          {/* 4 KPI Cards (Data Analytics tab only) */}
+          {activeTab === "analytics" && (
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => {
+                  const hasOverdue =
+                    (analyticsQuery.data?.overview?.totalOverdue ?? 0) > 0;
+                  setCategoryFilter("ALL");
+                  setStatusFilter(hasOverdue ? "OVERDUE" : "PENDING");
+                  setSearchQuery("");
+                  setTaxPage(1);
+                  setActiveTab("taxes");
+                }}
+                className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition hover:border-amber-300 hover:bg-amber-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
+                    Pending / Overdue
+                  </p>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 sm:h-8 sm:w-8">
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-lg font-bold text-amber-700 tabular-nums sm:text-2xl">
+                  ₹{summary.totalDue.toLocaleString("en-IN")}
                 </p>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 sm:h-8 sm:w-8">
-                  <AlertTriangle
-                    className="h-3.5 w-3.5 sm:h-4 sm:w-4"
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-lg font-bold text-amber-700 tabular-nums sm:text-2xl">
-                ₹{summary.totalDue.toLocaleString("en-IN")}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                {summary.pendingCount}{" "}
-                {summary.pendingCount === 1 ? "unpaid bill" : "unpaid bills"}
-              </p>
-            </div>
+                <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
+                  {summary.pendingCount}{" "}
+                  {summary.pendingCount === 1 ? "unpaid bill" : "unpaid bills"}
+                </p>
+              </button>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                  Revenue Collected
+              <button
+                type="button"
+                onClick={() => {
+                  setInvPage(1);
+                  setActiveTab("invoices");
+                }}
+                className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition hover:border-emerald-300 hover:bg-emerald-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
+                    Revenue Collected
+                  </p>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 sm:h-8 sm:w-8">
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums sm:text-2xl">
+                  ₹{summary.totalPaid.toLocaleString("en-IN")}
                 </p>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 sm:h-8 sm:w-8">
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 sm:h-4 sm:w-4"
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-lg font-bold text-emerald-700 tabular-nums sm:text-2xl">
-                ₹{summary.totalPaid.toLocaleString("en-IN")}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                {summary.paidCount}{" "}
-                {summary.paidCount === 1
-                  ? "settled invoice"
-                  : "settled invoices"}
-              </p>
-            </div>
+                <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
+                  {summary.paidCount}{" "}
+                  {summary.paidCount === 1
+                    ? "settled invoice"
+                    : "settled invoices"}
+                </p>
+              </button>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-xs sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-emerald-900 sm:text-xs">
-                  WhatsApp Paid
+              <button
+                type="button"
+                onClick={() => setBotOpen(true)}
+                className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-left shadow-xs transition hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-emerald-900 sm:text-xs">
+                    WhatsApp Paid
+                  </p>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 sm:h-8 sm:w-8">
+                    <MessageCircle
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums sm:text-2xl">
+                  ₹{summary.whatsappCollected.toLocaleString("en-IN")}
                 </p>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 sm:h-8 sm:w-8">
-                  <MessageCircle
-                    className="h-3.5 w-3.5 sm:h-4 sm:w-4"
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums sm:text-2xl">
-                ₹{summary.whatsappCollected.toLocaleString("en-IN")}
-              </p>
-              <p className="mt-1 text-[11px] font-medium text-emerald-800 sm:text-xs">
-                Citizen self-service sync
-              </p>
-            </div>
+                <p className="mt-1 text-[11px] font-medium text-emerald-800 sm:text-xs">
+                  Citizen self-service sync
+                </p>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("whatsapp")}
-              className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition hover:border-blue-300 hover:bg-blue-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:p-5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                  Citizen Enquiries &amp; Bills
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryFilter("ALL");
+                  setStatusFilter("ALL");
+                  setSearchQuery("");
+                  setTaxPage(1);
+                  setActiveTab("taxes");
+                }}
+                className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-xs transition hover:border-blue-300 hover:bg-blue-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
+                    Total Tax Bills
+                  </p>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 sm:h-8 sm:w-8">
+                    <FileCheck2
+                      className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums sm:text-2xl">
+                  {summary.pendingCount + summary.paidCount}
                 </p>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 sm:h-8 sm:w-8">
-                  <FileCheck2
-                    className="h-3.5 w-3.5 sm:h-4 sm:w-4"
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums sm:text-2xl">
-                {openEnquiriesCount}{" "}
-                <span className="font-sans text-xs font-semibold text-blue-700">
-                  open enquiries
-                </span>
-              </p>
-              <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                {summary.pendingCount + summary.paidCount} total tax bills
-              </p>
-            </button>
-          </div>
+                <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
+                  {summary.paidCount} settled • {summary.pendingCount} due
+                </p>
+              </button>
+            </div>
+          )}
 
           {/* TAB 0: DATA ANALYTICS & REVIEW */}
           {activeTab === "analytics" && (
@@ -1008,7 +1072,6 @@ export default function OfficerDashboardPage() {
                 setTaxPage(1);
                 setActiveTab("taxes");
               }}
-              onOpenWhatsAppInbox={() => setActiveTab("whatsapp")}
               onCollect={(id) => collectMutation.mutate(id)}
               collectPending={collectMutation.isPending}
             />
@@ -1017,8 +1080,8 @@ export default function OfficerDashboardPage() {
           {/* TAB 1: TAX ASSESSMENTS */}
           {activeTab === "taxes" && (
             <div className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:max-w-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-nowrap">
+                <div className="order-1 relative min-w-0 flex-1 sm:max-w-xs">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -1038,70 +1101,192 @@ export default function OfficerDashboardPage() {
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <div className="relative flex items-center">
-                    <Filter
-                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-                      aria-hidden="true"
-                    />
-                    <select
-                      aria-label="Filter by tax category"
-                      value={categoryFilter}
-                      onChange={(e) => {
-                        setCategoryFilter(e.target.value);
-                        setTaxPage(1);
-                      }}
-                      className="h-9 rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-7 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/70 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-                    >
-                      <option value="ALL">All Categories</option>
-                      <option value="PROPERTY_TAX">Property Tax</option>
-                      <option value="SHOP_RENT_TAX">Shop Rent Tax</option>
-                      <option value="WATER_TAX">Water Tax</option>
-                      <option value="TRADE_LICENSE">Trade License</option>
-                    </select>
-                  </div>
+                <div
+                  ref={taxFilterRef}
+                  className="order-3 relative w-full min-w-0 sm:order-2 sm:ml-auto sm:w-auto"
+                >
+                  {(() => {
+                    const currentVal =
+                      categoryFilter !== "ALL"
+                        ? `CAT:${categoryFilter}`
+                        : statusFilter !== "ALL"
+                          ? `STAT:${statusFilter}`
+                          : "ALL";
+                    const options = [
+                      {
+                        group: "ALL",
+                        value: "ALL",
+                        label: "All Categories & Statuses",
+                      },
+                      {
+                        group: "By Category",
+                        value: "CAT:PROPERTY_TAX",
+                        label: "Category: Property Tax",
+                      },
+                      {
+                        group: "By Category",
+                        value: "CAT:SHOP_RENT_TAX",
+                        label: "Category: Shop Rent Tax",
+                      },
+                      {
+                        group: "By Category",
+                        value: "CAT:WATER_TAX",
+                        label: "Category: Water Tax",
+                      },
+                      {
+                        group: "By Category",
+                        value: "CAT:TRADE_LICENSE",
+                        label: "Category: Trade License",
+                      },
+                      {
+                        group: "By Status",
+                        value: "STAT:PENDING",
+                        label: "Status: Pending",
+                      },
+                      {
+                        group: "By Status",
+                        value: "STAT:OVERDUE",
+                        label: "Status: Overdue",
+                      },
+                      {
+                        group: "By Status",
+                        value: "STAT:PAID",
+                        label: "Status: Paid",
+                      },
+                    ];
+                    const activeOption =
+                      options.find((o) => o.value === currentVal) ?? options[0];
 
-                  <select
-                    aria-label="Filter by tax status"
-                    value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
+                    const selectFilter = (val: string) => {
+                      if (val.startsWith("CAT:")) {
+                        setCategoryFilter(val.slice(4));
+                        setStatusFilter("ALL");
+                      } else if (val.startsWith("STAT:")) {
+                        setCategoryFilter("ALL");
+                        setStatusFilter(val.slice(5));
+                      } else {
+                        setCategoryFilter("ALL");
+                        setStatusFilter("ALL");
+                      }
                       setTaxPage(1);
-                    }}
-                    className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/70 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-                  >
-                    <option value="ALL">All Statuses</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="OVERDUE">Overdue</option>
-                    <option value="PAID">Paid</option>
-                  </select>
+                      setTaxFilterOpen(false);
+                    };
 
-                  <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("list")}
-                      title="List View"
-                      aria-label="List View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "list"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-900"
-                        }`}
-                    >
-                      <List className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("grid")}
-                      title="Grid View"
-                      aria-label="Grid View"
-                      className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "grid"
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-900"
-                        }`}
-                    >
-                      <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Filter by category or status"
+                          aria-expanded={taxFilterOpen}
+                          aria-haspopup="listbox"
+                          onClick={() => setTaxFilterOpen((o) => !o)}
+                          className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/80 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:w-56"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Filter
+                              className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {activeOption.label}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                              taxFilterOpen ? "rotate-180" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {taxFilterOpen && (
+                          <div
+                            role="listbox"
+                            aria-label="Category and Status filters"
+                            className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl sm:left-auto sm:w-64"
+                          >
+                            {["ALL", "By Category", "By Status"].map(
+                              (groupName) => {
+                                const groupItems = options.filter(
+                                  (o) => o.group === groupName
+                                );
+                                return (
+                                  <div
+                                    key={groupName}
+                                    className={
+                                      groupName !== "ALL"
+                                        ? "mt-1 border-t border-slate-100 pt-1"
+                                        : ""
+                                    }
+                                  >
+                                    {groupName !== "ALL" && (
+                                      <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                        {groupName}
+                                      </div>
+                                    )}
+                                    {groupItems.map((opt) => {
+                                      const selected = opt.value === currentVal;
+                                      return (
+                                        <button
+                                          key={opt.value}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={selected}
+                                          onClick={() => selectFilter(opt.value)}
+                                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                                            selected
+                                              ? "bg-emerald-50 font-semibold text-emerald-800"
+                                              : "text-slate-700 hover:bg-slate-100/80"
+                                          }`}
+                                        >
+                                          <span className="truncate">
+                                            {opt.label}
+                                          </span>
+                                          {selected && (
+                                            <Check
+                                              className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              }
+                            )}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+
+                <div className="order-2 inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 sm:order-3">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("list")}
+                    title="List View"
+                    aria-label="List View"
+                    className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "list"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-900"
+                      }`}
+                  >
+                    <List className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("grid")}
+                    title="Grid View"
+                    aria-label="Grid View"
+                    className={`inline-flex h-7 w-8 items-center justify-center rounded-md transition ${viewMode === "grid"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-900"
+                      }`}
+                  >
+                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
 
@@ -1571,16 +1756,11 @@ export default function OfficerDashboardPage() {
             </div>
           )}
 
-          {/* TAB 2: WHATSAPP SESSIONS & CITIZEN ENQUIRIES */}
-          {activeTab === "whatsapp" && (
-            <WhatsAppInboxTab onOpenSimulator={() => setBotOpen(true)} />
-          )}
-
-          {/* TAB 3: PROPERTY & SHOP REGISTRY */}
+          {/* TAB 2: PROPERTY & SHOP REGISTRY */}
           {activeTab === "properties" && (
             <div className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:max-w-xs">
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                <div className="relative min-w-0 flex-1 sm:max-w-xs">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -1600,7 +1780,7 @@ export default function OfficerDashboardPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex shrink-0 items-center gap-3">
                   <span className="hidden text-xs font-semibold text-slate-600 sm:inline">
                     Property &amp; Shop Registry
                   </span>
@@ -2442,8 +2622,6 @@ export default function OfficerDashboardPage() {
           queryClient.invalidateQueries({ queryKey: ["taxes"] });
           queryClient.invalidateQueries({ queryKey: ["invoices"] });
           queryClient.invalidateQueries({ queryKey: ["properties"] });
-          queryClient.invalidateQueries({ queryKey: ["enquiries"] });
-          queryClient.invalidateQueries({ queryKey: ["whatsapp-sessions"] });
         }}
       />
     </div>

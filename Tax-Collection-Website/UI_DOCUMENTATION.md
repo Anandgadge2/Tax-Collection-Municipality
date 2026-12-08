@@ -41,7 +41,7 @@
 ### 2.2 Global Utility & Accessibility Rules
 
 - **Tabular Numerics**: `.tabular-nums` (`font-variant-numeric: tabular-nums`) applied to all currency (`₹`), assessment IDs, invoice/receipt numbers, and KPI counters.
-- **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` clamps animation/transition durations to `0.01ms` and disables smooth scroll.
+- **Smooth Scrolling**: `scroll-behavior: smooth` and `-webkit-overflow-scrolling: touch` applied globally to `html`, `body`, and all `.overflow-y-auto` / `.overflow-x-auto` / `.overflow-auto` containers (respecting `prefers-reduced-motion`).
 - **Interactive Cursors**: `button:not(:disabled)`, `[role="button"]:not([aria-disabled="true"])`, `a[href]` enforce `cursor: pointer`.
 - **Custom Scrollbar**: `6px` width/height, `#f1f5f9` track, `#cbd5e1` rounded thumb (`#94a3b8` on hover).
 - **Print Styles (`@media print` & `@page`)**: Configured for `A4 portrait` (`12mm` margin). Hides everything except `#printable-invoice-card` (`.no-print` elements hidden) so `InvoiceModal` prints as a clean 1-page official receipt.
@@ -62,24 +62,31 @@
 - **Access**: Public entry point exclusively for Municipality Officers (Citizens have no web portal login; they interact via WhatsApp).
 - **Layout**:
   - Top institutional header with `CT` brand badge (`bg-emerald-700`), title (`CivicTax Municipal Command Center`), and status pills (`WhatsApp Citizen Sync`, `Authorized Officers Only`).
-  - **Left Column (`lg:col-span-7`)**: Architecture overview, `CivicScene3D` live preview (`PREVIEW_BLOCKS`: `PROPERTY_TAX` Overdue, `SHOP_RENT_TAX` Pending, `WATER_TAX` Pending, `TRADE_LICENSE` Paid), and WhatsApp citizen self-service flow summary.
+  - **Left Column (`lg:col-span-7`)**: Architecture overview, 3 capability summary cards (`Property & Shop Ledger`, `WhatsApp Inbox & Enquiries`, `Receipts & Cloudinary`), and WhatsApp citizen self-service flow summary.
   - **Right Column (`lg:col-span-5`)**: Officer authentication card posting to `POST /api/auth/login` with email/password inputs, show/hide password toggle (`Eye` / `EyeOff`), error alert banner, and quick-fill demo officer account buttons (`Officer@123`). Redirects to `/dashboard` on success.
 
 ### 3.3 `/dashboard` — Municipality Officer Command Center (`src/app/dashboard/page.tsx`)
 - **Component**: `OfficerDashboardPage` (JWT-protected via `src/middleware.ts`).
 - **Shell Layout**:
-  - **Desktop Sidebar (`lg:flex`)**: Sticky in-flow collapsible (`268px` expanded / `76px` collapsed) via edge chevron toggle with **hover-to-expand** when collapsed (smoothly widens in-flow to `268px` so main content adjusts alongside it with zero overlap), `CT` brand header (`CivicTax Portal` / `Municipal Officer Desk`), 6 `Command Modules` navigation buttons featuring emerald-tinted hover states (`hover:bg-emerald-50/60`, subtle icon scale & label shift), open-enquiries badge (`bg-blue-700` pill when expanded, dot indicator when collapsed), officer profile card, and Sign Out button.
+  - **Desktop Sidebar (`lg:flex`)**: Sticky in-flow collapsible (`268px` expanded / `76px` collapsed) via edge chevron toggle with **hover-to-expand** when collapsed (smoothly widens in-flow to `268px` so main content adjusts alongside it with zero overlap), `CT` brand header (`CivicTax Portal` / `Municipal Officer Desk`), 5 `Command Modules` navigation buttons (`Data Analytics`, `Tax Assessments`, `Property & Shops`, `Receipts & Invoices`, `Cloudinary Vault`) featuring emerald-tinted hover states (`hover:bg-emerald-50/60`, subtle icon scale & label shift), clickable officer profile card linking to `/dashboard/profile`, and Sign Out button.
   - **Mobile/Tablet Drawer (`< lg`)**: Slide-over navigation drawer triggered from the sticky top bar.
   - **Sticky Top Bar**: Responsive executive header (`md:flex-row md:items-center md:justify-between`) with:
     - **Mobile (`< md`)**: Top bar with drawer menu button, `Municipality Officer Command Center` title, and top-right `Refresh` + `Logout` icon buttons; plus a balanced `grid-cols-2` primary action bar (`WhatsApp Sim` + `Add Tax`).
     - **Tablet & Desktop (`md+`)**: Clean single-row header with `Municipality Officer Command Center` title and right-hand action bar (`WhatsApp Simulator`, `Add Tax`, `Refresh`, and `md`-only `Logout`).
-  - **4-Card KPI Strip (`grid-cols-2 xl:grid-cols-4`)**:
-    1. `Pending / Overdue`: `₹` total due (amber-700) + unpaid bill count.
-    2. `Revenue Collected`: `₹` total paid (emerald-700) + settled invoice count.
-    3. `WhatsApp Paid`: `₹` collected via WhatsApp self-service sync (emerald-50/70 highlight card).
-    4. `Citizen Enquiries & Bills`: Clickable card jumping to `whatsapp` tab; displays open enquiries count & total tax bills.
+  - **4-Card KPI Strip (`grid-cols-2 xl:grid-cols-4`, rendered on `analytics` tab only, all 4 cards clickable)**:
+    1. `Pending / Overdue`: `₹` total due (amber-700) + unpaid bill count; clicking opens `Tax Assessments` filtered to `OVERDUE` (or `PENDING`).
+    2. `Revenue Collected`: `₹` total paid (emerald-700) + settled invoice count; clicking opens `Receipts & Invoices`.
+    3. `WhatsApp Paid`: `₹` collected via WhatsApp self-service sync (emerald-50/70 highlight card); clicking opens the `Citizen WhatsApp Simulator`.
+    4. `Total Tax Bills`: Clicking resets filters and opens `Tax Assessments`; displays total tax bills (`settled • due`).
 
-### 3.4 `404` — Not Found (`src/app/not-found.tsx`)
+### 3.4 `/dashboard/profile` — Municipality Officer Profile (`src/app/dashboard/profile/page.tsx`)
+- **Component**: `OfficerProfilePage` (JWT-protected via `src/middleware.ts`).
+- **Layout**:
+  - Sticky top bar with `Back to Dashboard` link, `Municipality Officer Profile` title, and `Sign Out` button.
+  - Profile hero card displaying officer avatar, name, `Active Officer` badge, `employeeId • role`, `Assigned Ward`, and `Open Command Center` CTA.
+  - 2-column details grid: **Account & Jurisdiction** (`Employee ID`, `Official Email`, `Ward Jurisdiction`, `Portal Role`) and **Role Permissions & Security** (`ADMIN` / `TAX_COLLECTOR` / `AUDITOR` scope + active HTTP-only JWT session status).
+
+### 3.5 `404` — Not Found (`src/app/not-found.tsx`)
 - **Component**: `NotFound`
 - **Layout**: Centered card (`max-w-md`) with `Landmark` icon (`bg-emerald-50 text-emerald-700`), `HTTP 404` mono label, `Municipal Page Not Found` heading, and `Back to Officer Portal` link to `/`.
 
@@ -149,10 +156,10 @@
 ## 5. Dashboard Tab Components (`src/app/dashboard/_components/` & Inline Tabs)
 
 ### 5.1 `AnalyticsOverviewTab` (`src/app/dashboard/_components/AnalyticsOverviewTab.tsx`)
-- **Props**: `analytics: AnalyticsData | undefined`, `taxes: TaxRecordItem[]`, `onOpenTaxes: () => void`, `onDrillDownTaxes?: (filters: TaxDrillDownFilters) => void`, `onOpenWhatsAppInbox: () => void`, `onCollect: (taxRecordId: string) => void`, `collectPending: boolean`.
+- **Props**: `analytics: AnalyticsData | undefined`, `taxes: TaxRecordItem[]`, `onOpenTaxes: () => void`, `onDrillDownTaxes?: (filters: TaxDrillDownFilters) => void`, `onCollect: (taxRecordId: string) => void`, `collectPending: boolean`.
 - **Sections**:
   - **Loading State**: 2-column `animate-pulse` skeleton cards when `analytics` is undefined.
-  - **Header Row**: Title (`Revenue Analytics & Collector Review`), subtitle hidden on mobile (`hidden md:block`), and `WhatsApp Inbox (N open)` + `Open Tax Assessments` buttons aligned in a balanced `grid-cols-2` bar on mobile (`sm:flex sm:w-auto` on desktop).
+  - **Header Row**: Title (`Revenue Analytics & Collector Review`), subtitle hidden on mobile (`hidden md:block`), and `Open Tax Assessments` button.
   - **Row 1 — High-Contrast Collection Rate & Category Recovery Grid (`lg:grid-cols-12`)**:
     - Left (`lg:col-span-5`): Overall Collection Rate `%` with high-contrast progress bar (`bg-emerald-700`), 2×2 interactive ledger breakdown (`Total Billed`, `Collected`, `Pending Dues`, `Overdue Arrears` — each clicking straight into `Tax Assessments` filtered by that status), and `Settlement Channel Split` (`WhatsApp Citizen Pay` vs `Officer Counter` txns & `₹` totals).
     - Right (`lg:col-span-7`): `Revenue by Tax Category` interactive recovery cards (`PROPERTY_TAX`, `SHOP_RENT_TAX`, `WATER_TAX`, `TRADE_LICENSE`) with `%` badge and one-click category drill-down into `Tax Assessments`.
@@ -161,29 +168,22 @@
     - Left (`lg:col-span-6`): `Ward-Wise Collection Summary` high-contrast table (`Ward` with overdue count pill, `Units`, `Collected`, `Due`, `Rate`); clicking any ward row drills down into `Tax Assessments` filtered by `wardNo`.
     - Right (`lg:col-span-6`): `Priority Follow-Up Accounts (Overdue & High Value)` cards with status pill (`AlertTriangle` / `Clock`), `₹` amount, `Inspect` drill-down button (`search: assessmentId`), and quick `Collect` counter payment button.
 
-### 5.2 `WhatsAppInboxTab` (`src/app/dashboard/_components/WhatsAppInboxTab.tsx`)
-- **Props**: `onOpenSimulator: () => void`.
-- **Sections**:
-  - **Header & Mode Switcher**: Switches between Citizen Enquiries and Active WhatsApp Sessions, plus `Open Simulator` button.
-  - **Citizen Enquiries Panel**: Search (`placeholder="Search ENQ code, phone, text..."`), status filter (`ALL` / `All Active` which automatically excludes `CLOSED` enquiries, `OPEN`, `IN_REVIEW`, `RESOLVED`, `CLOSED` archive), responsive enquiry list, plus **Manage Enquiry Modal** (`aria-labelledby="manage-enquiry-title"`) for updating status and officer resolution notes.
-  - **WhatsApp Sessions & Transcript Drawer**: Lists active citizen WhatsApp sessions with color-coded `Bot State` pills (`getBotStateMeta`: `Idle`, `Main Menu`, `Selecting Tax`, `Confirming Pay`, `Payment Done`, `Enquiry Topic`, `Writing Enquiry`, `Unregistered`), sanitized 2-line `Last Message` previews (`formatLastMessagePreview` stripping raw `*bold*` markers with `Bot`/`Citizen` sender tag), mobile cards (`md:hidden`) + desktop table (`hidden md:block`), and `View Chat` transcript drawer (`aria-label="WhatsApp session transcript"`) to send official officer updates.
-
-### 5.3 `CloudinaryVaultTab` (`src/app/dashboard/_components/CloudinaryVaultTab.tsx`)
+### 5.2 `CloudinaryVaultTab` (`src/app/dashboard/_components/CloudinaryVaultTab.tsx`)
 - **Props**: None (self-contained React Query `["cloudinary-vault"]` via `/api/upload`).
 - **Sections**:
   - **Header**: `Cloudinary Municipal Media Vault` title and description.
   - **Upload Card (`lg:col-span-5`)**: Optional `Document Title` input, `Asset Category` select (`PROPERTY_DEED`, `SHOP_INSPECTION`, `TAX_NOTICE`, `RECEIPT_ARCHIVE`), error alert, dashed drag/click file dropzone (`POST /api/upload`), and latest upload confirmation banner (with `Simulated Fallback` badge if applicable).
   - **Stored Assets List (`lg:col-span-7`)**: Lists uploaded documents with category tag, file size (`KB`), uploader officer name, `Copy URL` button (with `Copied` feedback), and `Open` external link.
 
-### 5.4 `EditTaxModal` (`src/app/dashboard/_components/EditTaxModal.tsx`)
+### 5.3 `EditTaxModal` (`src/app/dashboard/_components/EditTaxModal.tsx`)
 - **Props**: `tax: TaxRecordItem | null`, `onClose: () => void`.
 - **UI Elements**:
   - Modal dialog (`role="dialog"`, `aria-modal="true"`, `aria-labelledby="edit-tax-modal-title"`), `max-w-lg`.
   - Displays `Update Assessment {tax.assessmentId}` + citizen & property context.
   - Form (`PATCH /api/taxes/[id]`): `Assessment Title`, `Billing Status` (`PENDING` | `OVERDUE`), `Base Amount (INR)`, `Late Penalty (INR)`, `Officer Rebate / Waiver (INR)`, live-computed `Updated Payable Total` banner (`base + penalty - rebate`), `Cancel`, and `Save Changes & Sync` submit button.
 
-### 5.5 Inline Dashboard Tabs & Modals (`src/app/dashboard/page.tsx`)
-- **Tab `taxes` (`Tax Assessments`)**: Search bar, filters (Status, Category, Ward), responsive mobile cards + `min-w-[780px]` desktop table, Counter Payment collection button, `EditTaxModal` trigger, `InvoiceModal` view for paid bills, `Pagination`.
+### 5.4 Inline Dashboard Tabs & Modals (`src/app/dashboard/page.tsx`)
+- **Tab `taxes` (`Tax Assessments`)**: Search bar + List/Grid toggle on the first row, unified Category & Status filter dropdown (`<optgroup>` for `By Category` and `By Status`), responsive mobile cards + `min-w-[780px]` desktop table, Counter Payment collection button, `EditTaxModal` trigger, `InvoiceModal` view for paid bills, `Pagination`.
 - **Tab `properties` (`Property & Shops`)**: Searchable Property & Shop Registry (`parcelOrShopNo`, `wardNo`, `zone`, `usageType`, `areaSqFt`, owner info, linked tax records), mobile cards + `min-w-[720px]` desktop table, `Pagination`.
 - **Tab `invoices` (`Receipts & Invoices`)**: Settled payment & invoice ledger (`INV-...`, `ACK-...`, `RCP-...`, channel badge, amount, date), `min-w-[820px]` desktop table, opens `InvoiceModal` for A4 print, `Pagination`.
 - **Add Tax Assessment Modal (`showAddModal`)**: Inline modal (`aria-labelledby="add-tax-modal-title"`) to create a new `TaxRecord` for an existing citizen/property.
@@ -204,8 +204,8 @@ Key interfaces consumed by dashboard views: `OfficerProfile`, `CitizenInfo`, `Pr
 | `src/app/page.tsx` | `OfficerLoginPage` |
 | `src/app/not-found.tsx` | `NotFound` |
 | `src/app/dashboard/page.tsx` | `OfficerDashboardPage` |
+| `src/app/dashboard/profile/page.tsx` | `OfficerProfilePage` |
 | `src/app/dashboard/_components/AnalyticsOverviewTab.tsx` | `AnalyticsOverviewTab` |
-| `src/app/dashboard/_components/WhatsAppInboxTab.tsx` | `WhatsAppInboxTab` |
 | `src/app/dashboard/_components/CloudinaryVaultTab.tsx` | `CloudinaryVaultTab` |
 | `src/app/dashboard/_components/EditTaxModal.tsx` | `EditTaxModal` |
 | `src/components/CivicScene3D.tsx` | `CivicScene3D` |
@@ -249,3 +249,13 @@ Key interfaces consumed by dashboard views: `OfficerProfile`, `CitizenInfo`, `Pr
 | 2026-12-08 | `src/app/dashboard/_components/CloudinaryVaultTab.tsx` | Removed the internal `Cloudinary Active (angjrtu9 / civictax-municipal)` status pill from the Cloudinary Vault header. |
 | 2026-12-08 | `src/app/api/enquiries/route.ts`, `src/app/dashboard/_components/WhatsAppInboxTab.tsx` | Excluded `CLOSED` enquiries from the default `All Active` view of `Incoming Citizen Enquiries (WhatsApp)` so closed tickets are automatically removed from the active queue (while remaining viewable via `Closed Archive`). |
 | 2026-12-08 | `src/app/dashboard/page.tsx` | Replaced `bill(s)` and `invoice(s)` in KPI cards with proper singular/plural labels (`unpaid bill`/`unpaid bills`, `settled invoice`/`settled invoices`). |
+| 2026-12-08 | `src/app/page.tsx` | Removed the `PostgreSQL ACID Ledger • Cloudinary Media Vault • JWT RBAC` badge and the `3D Municipal District Revenue Telemetry` (`CivicScene3D`) card from the Officer Sign-In page. |
+| 2026-12-08 | `src/app/dashboard/page.tsx`, `AnalyticsOverviewTab.tsx`, `src/app/page.tsx` | Removed the `WhatsApp & Enquiries` tab (`WhatsAppInboxTab.tsx`) and all enquiry UI sections (`WhatsApp Inbox` button, `Citizen Enquiries & Bills` KPI card replaced with `Total Tax Bills`, and sign-in enquiry copy). |
+| 2026-12-08 | `src/app/dashboard/page.tsx` | Scoped the 4-card KPI strip (`Pending / Overdue`, `Revenue Collected`, `WhatsApp Paid`, `Total Tax Bills`) exclusively to the `Data Analytics` tab (`activeTab === "analytics"`). |
+| 2026-12-08 | `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/page.tsx` | Created the `/dashboard/profile` Officer Profile page and made the desktop sidebar & mobile drawer officer profile cards clickable links redirecting to `/dashboard/profile`. |
+| 2026-12-08 | `src/app/dashboard/page.tsx` | Made all 4 KPI cards clickable to redirect to their related views (`Pending / Overdue` -> `Tax Assessments` overdue/pending, `Revenue Collected` -> `Receipts & Invoices`, `WhatsApp Paid` -> `WhatsApp Simulator`, `Total Tax Bills` -> `Tax Assessments`). |
+| 2026-12-08 | `src/app/dashboard/page.tsx` | Aligned Search and List/Grid toggle onto the same row on mobile view (`flex-1` search + `shrink-0` toggle) in both `Tax Assessments` (with `grid-cols-2` filters below on mobile) and `Property & Shops` toolbars. |
+| 2026-12-08 | `src/app/dashboard/page.tsx` | Merged the `All Categories` and `All Statuses` dropdowns in `Tax Assessments` into a single grouped `<select>` (`All Categories & Statuses`, `By Category`, `By Status`). |
+| 2026-12-08 | `src/app/dashboard/page.tsx` | Replaced the native `<select>` in `Tax Assessments` with a viewport-constrained custom React dropdown (`w-full` on mobile, `sm:w-64` on desktop) to prevent mobile overflow. |
+| 2026-12-08 | `src/app/globals.css` | Enabled global smooth scrolling and touch momentum (`scroll-behavior: smooth`, `-webkit-overflow-scrolling: touch`) across `html`, `body`, and all scrollable containers. |
+| 2026-12-08 | `src/app/api/whatsapp/chat/route.ts`, `src/components/WhatsAppBotWidget.tsx` | Fixed simulator `Refresh` button: updated `GET /api/whatsapp/chat` to return the latest 50 messages (`desc` + reverse) with `Cache-Control: no-store`, added cache-busting + smooth scroll-to-bottom + visible spin feedback on refresh, and updated simulator subtitle. |

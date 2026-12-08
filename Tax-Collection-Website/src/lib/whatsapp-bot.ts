@@ -49,9 +49,10 @@ function sanitizeForDb(text: string): string {
 
 export function normalizePhone(phone: string): string {
   const digits = phone.replace(/[^\d]/g, "");
+  if (!digits) return "";
   if (digits.length === 10) return `+91${digits}`;
   if (digits.startsWith("91") && digits.length === 12) return `+${digits}`;
-  return phone.startsWith("+") ? phone : `+${digits}`;
+  return `+${digits}`;
 }
 
 function enquiryCategoryLabel(cat: EnquiryCategory): string {
@@ -93,10 +94,6 @@ async function findCitizenByPhone(rawPhone: string) {
           },
         },
       },
-      enquiries: {
-        orderBy: { createdAt: "desc" },
-        take: 5,
-      },
     },
   });
 }
@@ -109,15 +106,11 @@ export async function handleWhatsAppMessage(
   const text = sanitizeForDb(incomingText.trim()) || "hi";
   const lower = text.toLowerCase();
 
-  let session = await prisma.whatsAppSession.findUnique({
+  const session = await prisma.whatsAppSession.upsert({
     where: { phone },
+    update: {},
+    create: { phone, step: "IDLE" },
   });
-
-  if (!session) {
-    session = await prisma.whatsAppSession.create({
-      data: { phone, step: "IDLE" },
-    });
-  }
 
   await prisma.chatMessage.create({
     data: {
@@ -349,15 +342,18 @@ export async function handleWhatsAppMessage(
   }
 
   if (!citizen) {
-    const reply =
+    const reply = sanitizeForDb(
       `Welcome to *CivicTax Municipal WhatsApp Bot*\n\n` +
-      `We could not find a registered citizen property/shop profile for *${phone}*.\n` +
-      `You can still *Submit an Enquiry* so a Municipal Officer can register or link your mobile number.`;
+        `We could not find a registered citizen property/shop profile for *${phone}*.\n` +
+        `Please verify your registered 10-digit mobile number or contact the Municipal Office.`
+    );
     const quickReplies: BotQuickReply[] = [
-      { label: "Submit Enquiry", value: "enquiry" },
-      { label: "Check Enquiry Status", value: "enquiry status" },
       { label: "Retry Lookup", value: "hi" },
     ];
+    await prisma.whatsAppSession.update({
+      where: { id: session.id },
+      data: { step: "UNLINKED", selectedTaxId: null },
+    });
     await prisma.chatMessage.create({
       data: {
         sessionId: session.id,
@@ -408,14 +404,12 @@ export async function handleWhatsAppMessage(
       `- Registered Properties/Shops: *${citizen.properties.length}*\n` +
       `- Pending/Overdue Bills: *${pendingTaxes.length}*\n` +
       `- Total Tax Due: *${formatBotINR(totalDue)}*\n` +
-      `- Paid Receipts: *${paidTaxes.length}*\n` +
-      `- Logged Enquiries: *${citizen.enquiries.length}*\n\n` +
+      `- Paid Receipts: *${paidTaxes.length}*\n\n` +
       `Choose an option below:`;
     quickReplies = [
       { label: "View Taxes & Dues", value: "view taxes" },
       { label: "View & Pay", value: "view and pay" },
       { label: "Paid Receipts & Invoices", value: "history" },
-      { label: "Submit Enquiry", value: "enquiry" },
     ];
   } else if (
     lower === "history" ||
@@ -527,87 +521,117 @@ export async function handleWhatsAppMessage(
     lower.startsWith("#") ||
     /^\d+$/.test(lower)
   ) {
-    const numStr = lower.replace(/pay|#/g, "").trim();
-    const index = parseInt(numStr, 10) - 1;
-    const chosen = pendingTaxes[index];
-
-    if (!chosen) {
-      replyText = `Invalid selection. Please pick a valid pending tax number (1 to ${pendingTaxes.length}).`;
-      quickReplies = pendingTaxes.map((t, idx) => ({
-        label: `View & Pay #${idx + 1}`,
-        value: `pay ${idx + 1}`,
-      }));
-    } else {
-      nextStep = "CONFIRM_PAY";
-      selectedTaxId = chosen.id;
-      replyText =
-        `*Tax Bill Breakdown (View & Pay)*\n\n` +
-        `- Category: *${categoryLabel(chosen.category)}*\n` +
-        `- Assessment ID: ${chosen.assessmentId}\n` +
-        `- Parcel / Shop No: ${chosen.property.parcelOrShopNo} (${chosen.property.wardNo})\n` +
-        `- Address: ${chosen.property.address}\n` +
-        `- Financial Year: ${chosen.financialYear}\n` +
-        `- Base Tax: ${formatBotINR(chosen.baseAmount)}\n` +
-        `- Late Penalty: ${formatBotINR(chosen.penaltyAmount)}\n` +
-        `- *Total Payable: ${formatBotINR(chosen.totalAmount)}*\n\n` +
-        `Confirm to pay now and generate your *Invoice, Receipt & Acknowledgement*:`;
+    if (pendingTaxes.length === 0) {
+      nextStep = "MENU";
+      selectedTaxId = null;
+      replyText = `You have *Rs. 0* pending dues! Everything is already paid.`;
       quickReplies = [
-        {
-          label: `Confirm Pay ${formatBotINR(chosen.totalAmount)}`,
-          value: "confirm pay",
-        },
-        { label: "Back to Taxes", value: "view taxes" },
-        { label: "Cancel", value: "menu" },
+        { label: "Paid Receipts & Invoices", value: "history" },
+        { label: "Main Menu", value: "menu" },
       ];
+    } else {
+      const numStr = lower.replace(/pay|#/g, "").trim();
+      const index = parseInt(numStr, 10) - 1;
+      const chosen = Number.isNaN(index) ? undefined : pendingTaxes[index];
+
+      if (!chosen) {
+        replyText = `Invalid selection. Please pick a valid pending tax number (1 to ${pendingTaxes.length}).`;
+        quickReplies = [
+          ...pendingTaxes.map((t, idx) => ({
+            label: `View & Pay #${idx + 1}`,
+            value: `pay ${idx + 1}`,
+          })),
+          { label: "Main Menu", value: "menu" },
+        ];
+      } else {
+        nextStep = "CONFIRM_PAY";
+        selectedTaxId = chosen.id;
+        replyText =
+          `*Tax Bill Breakdown (View & Pay)*\n\n` +
+          `- Category: *${categoryLabel(chosen.category)}*\n` +
+          `- Assessment ID: ${chosen.assessmentId}\n` +
+          `- Parcel / Shop No: ${chosen.property.parcelOrShopNo} (${chosen.property.wardNo})\n` +
+          `- Address: ${chosen.property.address}\n` +
+          `- Financial Year: ${chosen.financialYear}\n` +
+          `- Base Tax: ${formatBotINR(chosen.baseAmount)}\n` +
+          `- Late Penalty: ${formatBotINR(chosen.penaltyAmount)}\n` +
+          `- *Total Payable: ${formatBotINR(chosen.totalAmount)}*\n\n` +
+          `Confirm to pay now and generate your *Invoice, Receipt & Acknowledgement*:`;
+        quickReplies = [
+          {
+            label: `Confirm Pay ${formatBotINR(chosen.totalAmount)}`,
+            value: "confirm pay",
+          },
+          { label: "Back to Taxes", value: "view taxes" },
+          { label: "Cancel", value: "menu" },
+        ];
+      }
     }
   } else if (
     (lower === "confirm pay" || lower === "confirm" || lower === "yes") &&
     session.step === "CONFIRM_PAY" &&
     session.selectedTaxId
   ) {
-    const result = await processTaxPayment(
-      session.selectedTaxId,
-      PaymentChannel.WHATSAPP
-    );
+    try {
+      const result = await processTaxPayment(
+        session.selectedTaxId,
+        PaymentChannel.WHATSAPP
+      );
 
-    nextStep = "COMPLETED";
-    selectedTaxId = null;
+      nextStep = "COMPLETED";
+      selectedTaxId = null;
 
-    const inv = result.invoice;
-    invoiceData = inv
-      ? {
-          invoiceNumber: inv.invoiceNumber,
-          acknowledgementNumber: inv.acknowledgementNumber,
-          receiptNumber: inv.receiptNumber,
-          transactionRef: result.payment.transactionRef,
-          amount: Number(result.payment.amount),
-          taxTitle: result.taxRecord.title,
-          assessmentId: result.taxRecord.assessmentId,
-          parcelOrShopNo: result.taxRecord.property.parcelOrShopNo,
-          paidAt: result.payment.paidAt.toISOString(),
-        }
-      : undefined;
+      const inv = result.invoice;
+      invoiceData = inv
+        ? {
+            invoiceNumber: inv.invoiceNumber,
+            acknowledgementNumber: inv.acknowledgementNumber,
+            receiptNumber: inv.receiptNumber,
+            transactionRef: result.payment.transactionRef,
+            amount: Number(result.payment.amount),
+            taxTitle: result.taxRecord.title,
+            assessmentId: result.taxRecord.assessmentId,
+            parcelOrShopNo: result.taxRecord.property.parcelOrShopNo,
+            paidAt: result.payment.paidAt.toISOString(),
+          }
+        : undefined;
 
-    replyText =
-      `[PAID] *Payment Successful!*\n\n` +
-      `Your payment has been recorded and *synced to the Municipality Officer Portal*.\n\n` +
-      `*Official Tax Invoice, Receipt & Acknowledgement*\n` +
-      `- Tax: *${result.taxRecord.title}*\n` +
-      `- Assessment ID: ${result.taxRecord.assessmentId}\n` +
-      `- Unit: ${result.taxRecord.property.parcelOrShopNo}\n` +
-      `- Amount Paid: *${formatBotINR(result.payment.amount)}*\n` +
-      `- Channel: *WHATSAPP*\n` +
-      `- Invoice No: ${inv?.invoiceNumber}\n` +
-      `- Receipt No: ${inv?.receiptNumber}\n` +
-      `- Acknowledgement No: ${inv?.acknowledgementNumber}\n` +
-      `- Transaction Ref: ${result.payment.transactionRef}`;
+      replyText =
+        `[PAID] *Payment Successful!*\n\n` +
+        `Your payment has been recorded and *synced to the Municipality Officer Portal*.\n\n` +
+        `*Official Tax Invoice, Receipt & Acknowledgement*\n` +
+        `- Tax: *${result.taxRecord.title}*\n` +
+        `- Assessment ID: ${result.taxRecord.assessmentId}\n` +
+        `- Unit: ${result.taxRecord.property.parcelOrShopNo}\n` +
+        `- Amount Paid: *${formatBotINR(result.payment.amount)}*\n` +
+        `- Channel: *WHATSAPP*\n` +
+        `- Invoice No: ${inv?.invoiceNumber}\n` +
+        `- Receipt No: ${inv?.receiptNumber}\n` +
+        `- Acknowledgement No: ${inv?.acknowledgementNumber}\n` +
+        `- Transaction Ref: ${result.payment.transactionRef}`;
 
-    quickReplies = [
-      { label: "View Remaining Taxes", value: "view taxes" },
-      { label: "Paid Receipts & Invoices", value: "history" },
-      { label: "Submit Enquiry", value: "enquiry" },
-      { label: "Main Menu", value: "menu" },
-    ];
+      quickReplies = [
+        { label: "View Remaining Taxes", value: "view taxes" },
+        { label: "Paid Receipts & Invoices", value: "history" },
+        { label: "Main Menu", value: "menu" },
+      ];
+    } catch (err) {
+      nextStep = "MENU";
+      selectedTaxId = null;
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : "Unable to process this payment right now.";
+      replyText =
+        `*Payment Could Not Be Completed*\n\n` +
+        `${errMsg}\n\n` +
+        `Please review your current pending dues or paid receipts below:`;
+      quickReplies = [
+        { label: "View Taxes & Dues", value: "view taxes" },
+        { label: "Paid Receipts & Invoices", value: "history" },
+        { label: "Main Menu", value: "menu" },
+      ];
+    }
   } else {
     nextStep = "MENU";
     replyText =

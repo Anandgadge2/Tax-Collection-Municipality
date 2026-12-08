@@ -176,7 +176,7 @@ export default function WhatsAppBotWidget({
     setRefreshing(true);
     try {
       const res = await fetch(
-        `/api/whatsapp/chat?phone=${encodeURIComponent(targetPhone)}`,
+        `/api/whatsapp/chat?phone=${encodeURIComponent(targetPhone)}&_t=${Date.now()}`,
         { cache: "no-store" }
       );
       if (res.ok) {
@@ -198,7 +198,21 @@ export default function WhatsAppBotWidget({
   };
 
   const handleRefreshSimulator = async () => {
-    await Promise.all([citizensQuery.refetch(), loadHistory(phone)]);
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        citizensQuery.refetch(),
+        loadHistory(phone),
+        new Promise((r) => setTimeout(r, 350)),
+      ]);
+      onPaymentSuccess?.();
+      scrollRef.current?.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   useEffect(() => {
@@ -350,7 +364,7 @@ export default function WhatsAppBotWidget({
                       </span>
                     </div>
                     <p className="truncate text-[11px] text-emerald-100/90">
-                      Pay taxes, start sessions &amp; send enquiries
+                      Pay taxes, view dues &amp; download receipts
                     </p>
                   </div>
                 </div>
@@ -411,177 +425,177 @@ export default function WhatsAppBotWidget({
               {/* Citizen Phone Switcher */}
               {sizeMode !== "minimized" && (
                 <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
-                <label
-                  htmlFor="wa-citizen-select"
-                  className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
-                >
-                  Citizen:
-                </label>
-                {customPhoneMode ? (
-                  <input
-                    id="wa-citizen-select"
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+9198..."
-                    className="min-w-0 flex-1 rounded-lg bg-emerald-900 px-2.5 py-1.5 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
-                  />
-                ) : (
-                  <select
-                    id="wa-citizen-select"
-                    value={phone}
-                    onChange={(e) => {
-                      setMessages([]);
-                      setQuickReplies(DEFAULT_QUICK_REPLIES);
-                      setPhone(e.target.value);
-                    }}
-                    className="min-w-0 flex-1 truncate rounded-lg bg-emerald-900 px-2 py-1.5 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                  <label
+                    htmlFor="wa-citizen-select"
+                    className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
                   >
-                    {citizens.length === 0 ? (
-                      <option value={phone}>{phone}</option>
-                    ) : (
-                      citizens.map((c) => (
-                        <option key={c.id} value={c.phone}>
-                          {c.phone} ({c.name})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomPhoneMode((v) => !v);
-                    setMessages([]);
-                  }}
-                  className="shrink-0 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
-                >
-                  {customPhoneMode ? "List" : "Custom"}
-                </button>
-              </div>
+                    Citizen:
+                  </label>
+                  {customPhoneMode ? (
+                    <input
+                      id="wa-citizen-select"
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+9198..."
+                      className="min-w-0 flex-1 rounded-lg bg-emerald-900 px-2.5 py-1.5 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
+                    />
+                  ) : (
+                    <select
+                      id="wa-citizen-select"
+                      value={phone}
+                      onChange={(e) => {
+                        setMessages([]);
+                        setQuickReplies(DEFAULT_QUICK_REPLIES);
+                        setPhone(e.target.value);
+                      }}
+                      className="min-w-0 flex-1 truncate rounded-lg bg-emerald-900 px-2 py-1.5 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                    >
+                      {citizens.length === 0 ? (
+                        <option value={phone}>{phone}</option>
+                      ) : (
+                        citizens.map((c) => (
+                          <option key={c.id} value={c.phone}>
+                            {c.phone} ({c.name})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomPhoneMode((v) => !v);
+                      setMessages([]);
+                    }}
+                    className="shrink-0 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
+                  >
+                    {customPhoneMode ? "List" : "Custom"}
+                  </button>
+                </div>
               )}
             </div>
 
             {sizeMode !== "minimized" && (
               <>
                 {/* Messages */}
-            <div
-              ref={scrollRef}
-              className="flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-3.5"
-            >
-              {messages.length === 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
-                  Tap <strong>Hi / Sync Citizen Dues</strong> to check dues &amp;
-                  pay via <strong>View &amp; Pay</strong>, or tap{" "}
-                  <strong>Submit Enquiry</strong> to send a citizen ticket to the
-                  Officer Portal.
-                </div>
-              )}
-
-              {messages.map((m) => (
                 <div
-                  key={m.id}
-                  className={`flex flex-col ${m.sender === "USER" ? "items-end" : "items-start"
-                    }`}
+                  ref={scrollRef}
+                  className="flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-3.5"
                 >
-                  <div
-                    className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${m.sender === "USER"
-                      ? "rounded-tr-none bg-[#d9fdd3] text-slate-900"
-                      : m.isError
-                        ? "rounded-tl-none border border-rose-200 bg-rose-50 text-rose-800"
-                        : "rounded-tl-none bg-white text-slate-800"
-                      }`}
-                  >
-                    {m.isError && (
-                      <div className="mb-1 flex items-center gap-1 font-semibold text-rose-700">
-                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        Bot Error
-                      </div>
-                    )}
-                    <div className="space-y-0.5">
-                      {renderFormattedText(m.text)}
+                  {messages.length === 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
+                      Tap <strong>Hi / Sync Citizen Dues</strong> to check dues &amp;
+                      pay via <strong>View &amp; Pay</strong>, or tap{" "}
+                      <strong>Submit Enquiry</strong> to send a citizen ticket to the
+                      Officer Portal.
                     </div>
+                  )}
 
-                    {m.metadata?.invoice && (
-                      <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px]">
-                        <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                          <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
-                          Invoice, Receipt &amp; ACK Issued
-                        </div>
-                        <div className="mt-1 space-y-0.5 font-mono text-slate-800">
-                          <div>INV: {m.metadata.invoice.invoiceNumber}</div>
-                          <div>RCP: {m.metadata.invoice.receiptNumber}</div>
-                          <div>
-                            ACK: {m.metadata.invoice.acknowledgementNumber}
+                  {messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col ${m.sender === "USER" ? "items-end" : "items-start"
+                        }`}
+                    >
+                      <div
+                        className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${m.sender === "USER"
+                          ? "rounded-tr-none bg-[#d9fdd3] text-slate-900"
+                          : m.isError
+                            ? "rounded-tl-none border border-rose-200 bg-rose-50 text-rose-800"
+                            : "rounded-tl-none bg-white text-slate-800"
+                          }`}
+                      >
+                        {m.isError && (
+                          <div className="mb-1 flex items-center gap-1 font-semibold text-rose-700">
+                            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Bot Error
                           </div>
+                        )}
+                        <div className="space-y-0.5">
+                          {renderFormattedText(m.text)}
+                        </div>
+
+                        {m.metadata?.invoice && (
+                          <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px]">
+                            <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                              <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
+                              Invoice, Receipt &amp; ACK Issued
+                            </div>
+                            <div className="mt-1 space-y-0.5 font-mono text-slate-800">
+                              <div>INV: {m.metadata.invoice.invoiceNumber}</div>
+                              <div>RCP: {m.metadata.invoice.receiptNumber}</div>
+                              <div>
+                                ACK: {m.metadata.invoice.acknowledgementNumber}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
+                          <span>{m.sender === "USER" ? "Citizen" : "Bot"}</span>
+                          {m.sender === "USER" && (
+                            <CheckCheck
+                              className="h-3 w-3 text-sky-600"
+                              aria-hidden="true"
+                            />
+                          )}
                         </div>
                       </div>
-                    )}
-
-                    <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
-                      <span>{m.sender === "USER" ? "Citizen" : "Bot"}</span>
-                      {m.sender === "USER" && (
-                        <CheckCheck
-                          className="h-3 w-3 text-sky-600"
-                          aria-hidden="true"
-                        />
-                      )}
                     </div>
-                  </div>
-                </div>
-              ))}
+                  ))}
 
-              {loading && (
-                <div className="flex items-start">
-                  <div className="rounded-2xl rounded-tl-none bg-white px-3.5 py-2 text-xs text-slate-500 shadow-xs">
-                    Processing...
-                  </div>
+                  {loading && (
+                    <div className="flex items-start">
+                      <div className="rounded-2xl rounded-tl-none bg-white px-3.5 py-2 text-xs text-slate-500 shadow-xs">
+                        Processing...
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            {/* Quick Replies (wrapped per ui-ux-pro-max chip reflow guideline) */}
-            {quickReplies.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2">
-                {quickReplies.map((qr) => (
+                {/* Quick Replies (wrapped per ui-ux-pro-max chip reflow guideline) */}
+                {quickReplies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2">
+                    {quickReplies.map((qr) => (
+                      <button
+                        key={qr.label}
+                        type="button"
+                        onClick={() => sendMessage(qr.value)}
+                        disabled={loading}
+                        className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
+                      >
+                        {qr.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Input */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sendMessage(input);
+                  }}
+                  className="flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5"
+                >
+                  <input
+                    type="text"
+                    aria-label="WhatsApp message input"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="Type 'view taxes', 'pay 1', 'enquiry'..."
+                    className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                  />
                   <button
-                    key={qr.label}
-                    type="button"
-                    onClick={() => sendMessage(qr.value)}
-                    disabled={loading}
-                    className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
+                    type="submit"
+                    aria-label="Send WhatsApp message"
+                    disabled={loading || !input.trim()}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:opacity-40"
                   >
-                    {qr.label}
+                    <Send className="h-4 w-4" aria-hidden="true" />
                   </button>
-                ))}
-              </div>
-            )}
-
-            {/* Input */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendMessage(input);
-              }}
-              className="flex items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5"
-            >
-              <input
-                type="text"
-                aria-label="WhatsApp message input"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Type 'view taxes', 'pay 1', 'enquiry'..."
-                className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              />
-              <button
-                type="submit"
-                aria-label="Send WhatsApp message"
-                disabled={loading || !input.trim()}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:opacity-40"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </form>
+                </form>
               </>
             )}
           </motion.div>

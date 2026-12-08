@@ -10,22 +10,10 @@ import {
   ShieldCheck,
   ArrowRight,
   Lock,
-  Landmark,
   Eye,
   EyeOff,
   AlertCircle,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
 } from "lucide-react";
-import CivicScene3D from "@/components/CivicScene3D";
-
-const PREVIEW_BLOCKS = [
-  { category: "PROPERTY_TAX", status: "OVERDUE" },
-  { category: "SHOP_RENT_TAX", status: "PENDING" },
-  { category: "WATER_TAX", status: "PENDING" },
-  { category: "TRADE_LICENSE", status: "PAID" },
-];
 
 export default function OfficerLoginPage() {
   const router = useRouter();
@@ -117,11 +105,6 @@ export default function OfficerLoginPage() {
             transition={{ duration: 0.3 }}
             className="space-y-6 lg:col-span-7"
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
-              <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
-              PostgreSQL ACID Ledger • Cloudinary Media Vault • JWT RBAC
-            </div>
-
             <div className="space-y-3">
               <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
                 Municipal Revenue &amp;{" "}
@@ -132,13 +115,13 @@ export default function OfficerLoginPage() {
                 <strong className="font-semibold text-slate-900">
                   Citizens interact exclusively via WhatsApp
                 </strong>{" "}
-                to view dues, settle Property, Shop Rent, Water &amp; Trade
-                License bills, and submit enquiries.{" "}
+                to view dues and settle Property, Shop Rent, Water &amp; Trade
+                License bills.{" "}
                 <strong className="font-semibold text-slate-900">
                   Municipality Officers
                 </strong>{" "}
-                manage assessments, status changes, enquiry resolution, receipts,
-                and Cloudinary records in this command center.
+                manage assessments, status changes, receipts, and Cloudinary
+                records in this command center.
               </p>
             </div>
 
@@ -161,10 +144,10 @@ export default function OfficerLoginPage() {
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="font-bold text-slate-900">
-                  WhatsApp Inbox &amp; Enquiries
+                  WhatsApp Citizen Pay
                 </div>
                 <div className="mt-0.5 text-slate-600">
-                  Inspect citizen sessions &amp; resolve tickets
+                  Instant View &amp; Pay sync with official receipts
                 </div>
               </div>
 
@@ -179,36 +162,6 @@ export default function OfficerLoginPage() {
                   Immutable INV/RCP/ACK &amp; deed vault
                 </div>
               </div>
-            </div>
-
-            {/* Interactive 3D Municipal Ward Preview */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                    3D Municipal District Revenue Telemetry
-                  </h2>
-                  <p className="text-[11px] text-slate-600">
-                    Interactive category blocks reflecting live ward settlement
-                    states
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-800">
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    Paid
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-800">
-                    <Clock className="h-3 w-3" aria-hidden="true" />
-                    Pending
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800">
-                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                    Overdue
-                  </span>
-                </div>
-              </div>
-              <CivicScene3D taxes={PREVIEW_BLOCKS} compact />
             </div>
           </motion.div>
 

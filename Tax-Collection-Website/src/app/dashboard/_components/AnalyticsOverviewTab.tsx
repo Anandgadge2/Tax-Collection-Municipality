@@ -23,7 +23,6 @@ interface AnalyticsOverviewTabProps {
   taxes: TaxRecordItem[];
   onOpenTaxes: () => void;
   onDrillDownTaxes?: (filters: TaxDrillDownFilters) => void;
-  onOpenWhatsAppInbox: () => void;
   onCollect: (taxRecordId: string) => void;
   collectPending: boolean;
 }
@@ -39,7 +38,6 @@ export default function AnalyticsOverviewTab({
   analytics,
   onOpenTaxes,
   onDrillDownTaxes,
-  onOpenWhatsAppInbox,
   onCollect,
   collectPending,
 }: AnalyticsOverviewTabProps) {
@@ -81,34 +79,21 @@ export default function AnalyticsOverviewTab({
           </h2>
           <p className="hidden text-xs text-slate-600 md:block">
             Real-time breakdown across Citizen WhatsApp settlements, Officer
-            Counter collections, ward performance, and active enquiries.
+            Counter collections, and ward performance.
           </p>
         </div>
 
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-          <button
-            type="button"
-            onClick={onOpenWhatsAppInbox}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:px-3.5"
-          >
-            <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">
-              WhatsApp Inbox ({analytics.overview.openEnquiriesCount} open)
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenTaxes}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-900 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:px-3.5"
-          >
-            <span className="truncate">Open Tax Assessments</span>
-            <ArrowRight
-              className="h-3.5 w-3.5 shrink-0 text-emerald-700"
-              aria-hidden="true"
-            />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenTaxes}
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-900 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:w-auto"
+        >
+          <span className="truncate">Open Tax Assessments</span>
+          <ArrowRight
+            className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+            aria-hidden="true"
+          />
+        </button>
       </div>
 
       {/* Row 1: High-Contrast Collection Rate & Category Recovery Grid */}

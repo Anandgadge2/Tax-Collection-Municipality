@@ -27,19 +27,28 @@ export async function GET(req: Request) {
       where: { phone },
       include: {
         messages: {
-          orderBy: { createdAt: "asc" },
+          orderBy: { createdAt: "desc" },
           take: 50,
         },
       },
     });
 
+    const latestMessages = session?.messages
+      ? [...session.messages].reverse()
+      : [];
+
     return NextResponse.json(
       {
         phone,
         step: session?.step ?? "IDLE",
-        messages: session?.messages ?? [],
+        messages: latestMessages,
       },
-      { headers }
+      {
+        headers: {
+          ...headers,
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Database error";
