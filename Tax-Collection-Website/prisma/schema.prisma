@@ -43,34 +43,52 @@ enum ChatSender {
   BOT
 }
 
+enum EnquiryCategory {
+  BILLING_DISPUTE
+  PENALTY_WAIVER
+  PROPERTY_CORRECTION
+  RECEIPT_ISSUE
+  GENERAL_ENQUIRY
+}
+
+enum EnquiryStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  CLOSED
+}
+
 model Officer {
-  id           String      @id @default(cuid())
-  employeeId   String      @unique
-  name         String
-  email        String      @unique
-  passwordHash String
-  role         OfficerRole @default(TAX_COLLECTOR)
-  wardAssigned String?
-  isActive     Boolean     @default(true)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  collections  Payment[]
-  auditLogs    AuditLog[]
+  id                String              @id @default(cuid())
+  employeeId        String              @unique
+  name              String
+  email             String              @unique
+  passwordHash      String
+  role              OfficerRole         @default(TAX_COLLECTOR)
+  wardAssigned      String?
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  collections       Payment[]
+  auditLogs         AuditLog[]
+  resolvedEnquiries CitizenEnquiry[]
+  documents         MunicipalDocument[]
 }
 
 model Citizen {
-  id         String      @id @default(cuid())
-  citizenId  String      @unique
+  id         String           @id @default(cuid())
+  citizenId  String           @unique
   name       String
-  phone      String      @unique
+  phone      String           @unique
   email      String?
   address    String
   wardNo     String
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
   properties Property[]
   taxRecords TaxRecord[]
   payments   Payment[]
+  enquiries  CitizenEnquiry[]
 
   @@index([phone])
   @@index([wardNo])
@@ -187,4 +205,40 @@ model ChatMessage {
   createdAt DateTime        @default(now())
 
   @@index([sessionId])
+}
+
+model CitizenEnquiry {
+  id                  String          @id @default(cuid())
+  enquiryCode         String          @unique
+  citizenId           String?
+  citizen             Citizen?        @relation(fields: [citizenId], references: [id], onDelete: SetNull)
+  phone               String
+  category            EnquiryCategory @default(GENERAL_ENQUIRY)
+  subject             String
+  message             String
+  status              EnquiryStatus   @default(OPEN)
+  officerNotes        String?
+  resolvedByOfficerId String?
+  resolvedByOfficer   Officer?        @relation(fields: [resolvedByOfficerId], references: [id], onDelete: SetNull)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone])
+}
+
+model MunicipalDocument {
+  id                  String   @id @default(cuid())
+  title               String
+  fileName            String
+  assetKey            String   @unique
+  url                 String
+  mimeType            String
+  bytes               Int
+  category            String   @default("PROPERTY_DOCUMENT")
+  uploadedByOfficerId String?
+  uploadedByOfficer   Officer? @relation(fields: [uploadedByOfficerId], references: [id], onDelete: SetNull)
+  createdAt           DateTime @default(now())
+
+  @@index([createdAt])
 }

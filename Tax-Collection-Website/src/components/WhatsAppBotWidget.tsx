@@ -11,6 +11,7 @@ import {
   CheckCheck,
   ReceiptText,
   AlertCircle,
+  Radio,
 } from "lucide-react";
 
 interface QuickReply {
@@ -50,12 +51,25 @@ const DEFAULT_QUICK_REPLIES: QuickReply[] = [
   { label: "Hi / Sync Citizen Dues", value: "hi" },
   { label: "View Taxes & Dues", value: "view taxes" },
   { label: "View & Pay", value: "view and pay" },
+  { label: "Submit Enquiry", value: "enquiry" },
 ];
+
+const STATUS_BADGE_MAP: Record<string, string> = {
+  "[OVERDUE]": "bg-amber-100 text-amber-800 border border-amber-200",
+  "[PENDING]": "bg-sky-100 text-sky-800 border border-sky-200",
+  "[PAID]": "bg-emerald-100 text-emerald-800 border border-emerald-200",
+  "[OPEN]": "bg-blue-100 text-blue-800 border border-blue-200",
+  "[IN_REVIEW]": "bg-amber-100 text-amber-800 border border-amber-200",
+  "[RESOLVED]": "bg-emerald-100 text-emerald-800 border border-emerald-200",
+  "[CLOSED]": "bg-slate-200 text-slate-700 border border-slate-300",
+};
 
 function renderFormattedText(text: string) {
   const lines = text.split("\n");
   return lines.map((line, lineIdx) => {
-    const parts = line.split(/(\*[^*]+\*|\[OVERDUE\]|\[PENDING\]|\[PAID\])/g);
+    const parts = line.split(
+      /(\*[^*]+\*|\[OVERDUE\]|\[PENDING\]|\[PAID\]|\[OPEN\]|\[IN_REVIEW\]|\[RESOLVED\]|\[CLOSED\])/g
+    );
     return (
       <div
         key={lineIdx}
@@ -69,33 +83,13 @@ function renderFormattedText(text: string) {
               </strong>
             );
           }
-          if (part === "[OVERDUE]") {
+          if (STATUS_BADGE_MAP[part]) {
             return (
               <span
                 key={pIdx}
-                className="ml-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                className={`mr-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE_MAP[part]}`}
               >
-                OVERDUE
-              </span>
-            );
-          }
-          if (part === "[PENDING]") {
-            return (
-              <span
-                key={pIdx}
-                className="ml-1 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800"
-              >
-                PENDING
-              </span>
-            );
-          }
-          if (part === "[PAID]") {
-            return (
-              <span
-                key={pIdx}
-                className="mr-1 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800"
-              >
-                PAID
+                {part.slice(1, -1).replace("_", " ")}
               </span>
             );
           }
@@ -121,6 +115,7 @@ export default function WhatsAppBotWidget({
     else setInternalOpen(resolved);
   };
   const [phone, setPhone] = useState(defaultPhone);
+  const [customPhoneMode, setCustomPhoneMode] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [quickReplies, setQuickReplies] = useState<QuickReply[]>(
@@ -149,10 +144,14 @@ export default function WhatsAppBotWidget({
   const citizens = citizensQuery.data ?? [];
 
   useEffect(() => {
-    if (citizens.length > 0 && !citizens.some((c) => c.phone === phone)) {
+    if (
+      !customPhoneMode &&
+      citizens.length > 0 &&
+      !citizens.some((c) => c.phone === phone)
+    ) {
       setPhone(citizens[0].phone);
     }
-  }, [citizens, phone]);
+  }, [citizens, phone, customPhoneMode]);
 
   const loadHistory = async (targetPhone: string) => {
     if (!targetPhone) return;
@@ -224,7 +223,7 @@ export default function WhatsAppBotWidget({
         };
         setMessages((prev) => [...prev, botMsg]);
         if (data.quickReplies) setQuickReplies(data.quickReplies);
-        if (data.invoice && onPaymentSuccess) {
+        if (onPaymentSuccess) {
           onPaymentSuccess();
         }
       } else {
@@ -236,7 +235,7 @@ export default function WhatsAppBotWidget({
             isError: true,
             text:
               data?.error ||
-              `Bot error (HTTP ${res.status}). Make sure you ran: npx.cmd prisma db push && npm.cmd run db:seed`,
+              `Bot error (HTTP ${res.status}). Check database connectivity.`,
           },
         ]);
       }
@@ -259,14 +258,14 @@ export default function WhatsAppBotWidget({
     <>
       {!hideFloatingButton && (
         <motion.button
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.96 }}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => setOpen((v) => !v)}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 rounded-full bg-emerald-600 px-5 py-3.5 font-semibold text-white shadow-xl shadow-emerald-600/25 transition hover:bg-emerald-700"
+          className="fixed bottom-5 right-5 z-40 flex items-center gap-2.5 rounded-full bg-emerald-700 px-5 py-3.5 text-sm font-semibold text-white shadow-xl shadow-emerald-900/20 transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
         >
-          <MessageCircle className="h-5 w-5" />
+          <MessageCircle className="h-5 w-5" aria-hidden="true" />
           <span>
-            {open ? "Close Citizen Bot" : "Citizen WhatsApp Simulator"}
+            {open ? "Close Simulator" : "Citizen WhatsApp Simulator"}
           </span>
         </motion.button>
       )}
@@ -274,69 +273,107 @@ export default function WhatsAppBotWidget({
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
+            role="dialog"
+            aria-label="Citizen WhatsApp Simulator"
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: "spring", damping: 25, stiffness: 320 }}
-            className="fixed inset-x-3 bottom-3 z-50 flex h-[80vh] max-h-[600px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[390px]"
+            exit={{ opacity: 0, y: 16, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-x-3 bottom-3 z-50 flex h-[82vh] max-h-[620px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[580px] sm:w-[400px]"
           >
             {/* Header */}
-            <div className="bg-emerald-700 px-4 py-3 text-white">
-              <div className="flex items-center justify-between">
+            <div className="bg-emerald-800 px-4 py-3 text-white">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-bold text-emerald-700">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-emerald-800">
                     WA
                   </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-white">
-                      Citizen WhatsApp Channel
-                    </h4>
-                    <p className="text-[11px] text-emerald-100">
-                      Citizens pay here • Portal updates live
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="truncate text-sm font-semibold text-white">
+                        Citizen WhatsApp Simulator
+                      </h4>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-100">
+                        <Radio className="h-2.5 w-2.5" aria-hidden="true" />
+                        LIVE
+                      </span>
+                    </div>
+                    <p className="truncate text-[11px] text-emerald-100">
+                      Pay taxes, start sessions &amp; send enquiries
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
                   <button
-                    onClick={() => sendMessage("hi")}
-                    title="Sync Citizen"
-                    className="rounded-lg p-1.5 text-emerald-100 hover:bg-emerald-600"
+                    type="button"
+                    onClick={() => loadHistory(phone)}
+                    title="Refresh Chat History"
+                    aria-label="Refresh chat history"
+                    className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    <RefreshCw className="h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setOpen(false)}
-                    className="rounded-lg p-1.5 text-emerald-100 hover:bg-emerald-600"
+                    title="Close Simulator"
+                    aria-label="Close WhatsApp simulator"
+                    className="rounded-lg p-1.5 text-emerald-100 transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               {/* Citizen Phone Switcher */}
               <div className="mt-2.5 flex items-center gap-1.5">
-                <span className="text-[10px] font-medium text-emerald-100">
-                  Citizen Phone:
-                </span>
-                <select
-                  value={phone}
-                  onChange={(e) => {
-                    setMessages([]);
-                    setQuickReplies(DEFAULT_QUICK_REPLIES);
-                    setPhone(e.target.value);
-                  }}
-                  className="flex-1 rounded-lg bg-emerald-800 px-2 py-1 text-[11px] text-white focus:outline-none"
+                <label
+                  htmlFor="wa-citizen-select"
+                  className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
                 >
-                  {citizens.length === 0 ? (
-                    <option value={phone}>{phone}</option>
-                  ) : (
-                    citizens.map((c) => (
-                      <option key={c.id} value={c.phone}>
-                        {c.phone} ({c.name})
-                      </option>
-                    ))
-                  )}
-                </select>
+                  Citizen:
+                </label>
+                {customPhoneMode ? (
+                  <input
+                    id="wa-citizen-select"
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+9198..."
+                    className="flex-1 rounded-lg bg-emerald-900 px-2.5 py-1 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
+                  />
+                ) : (
+                  <select
+                    id="wa-citizen-select"
+                    value={phone}
+                    onChange={(e) => {
+                      setMessages([]);
+                      setQuickReplies(DEFAULT_QUICK_REPLIES);
+                      setPhone(e.target.value);
+                    }}
+                    className="flex-1 rounded-lg bg-emerald-900 px-2 py-1 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                  >
+                    {citizens.length === 0 ? (
+                      <option value={phone}>{phone}</option>
+                    ) : (
+                      citizens.map((c) => (
+                        <option key={c.id} value={c.phone}>
+                          {c.phone} ({c.name})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomPhoneMode((v) => !v);
+                    setMessages([]);
+                  }}
+                  className="shrink-0 rounded-md bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
+                >
+                  {customPhoneMode ? "List" : "Custom"}
+                </button>
               </div>
             </div>
 
@@ -346,9 +383,11 @@ export default function WhatsAppBotWidget({
               className="flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-3.5"
             >
               {messages.length === 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white p-3 text-center text-xs text-slate-600 shadow-xs">
-                  Tap <strong>Hi / Sync Citizen Dues</strong> below to fetch
-                  Property & Shop Rent dues from PostgreSQL.
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
+                  Tap <strong>Hi / Sync Citizen Dues</strong> to check dues &amp;
+                  pay via <strong>View &amp; Pay</strong>, or tap{" "}
+                  <strong>Submit Enquiry</strong> to send a citizen ticket to the
+                  Officer Portal.
                 </div>
               )}
 
@@ -360,7 +399,7 @@ export default function WhatsAppBotWidget({
                   }`}
                 >
                   <div
-                    className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
+                    className={`max-w-[86%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
                       m.sender === "USER"
                         ? "rounded-tr-none bg-[#d9fdd3] text-slate-900"
                         : m.isError
@@ -370,7 +409,7 @@ export default function WhatsAppBotWidget({
                   >
                     {m.isError && (
                       <div className="mb-1 flex items-center gap-1 font-semibold text-rose-700">
-                        <AlertCircle className="h-3.5 w-3.5" />
+                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         Bot Error
                       </div>
                     )}
@@ -381,8 +420,8 @@ export default function WhatsAppBotWidget({
                     {m.metadata?.invoice && (
                       <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px]">
                         <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                          <ReceiptText className="h-3.5 w-3.5" />
-                          Invoice, Receipt & ACK Issued
+                          <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Invoice, Receipt &amp; ACK Issued
                         </div>
                         <div className="mt-1 space-y-0.5 font-mono text-slate-800">
                           <div>INV: {m.metadata.invoice.invoiceNumber}</div>
@@ -397,7 +436,10 @@ export default function WhatsAppBotWidget({
                     <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
                       <span>{m.sender === "USER" ? "Citizen" : "Bot"}</span>
                       {m.sender === "USER" && (
-                        <CheckCheck className="h-3 w-3 text-sky-600" />
+                        <CheckCheck
+                          className="h-3 w-3 text-sky-600"
+                          aria-hidden="true"
+                        />
                       )}
                     </div>
                   </div>
@@ -407,21 +449,22 @@ export default function WhatsAppBotWidget({
               {loading && (
                 <div className="flex items-start">
                   <div className="rounded-2xl rounded-tl-none bg-white px-3.5 py-2 text-xs text-slate-500 shadow-xs">
-                    Typing...
+                    Processing...
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Quick Replies */}
+            {/* Quick Replies (wrapped per ui-ux-pro-max chip reflow guideline) */}
             {quickReplies.length > 0 && (
               <div className="flex flex-wrap gap-1.5 border-t border-slate-200 bg-slate-50 px-3 py-2">
                 {quickReplies.map((qr) => (
                   <button
                     key={qr.label}
+                    type="button"
                     onClick={() => sendMessage(qr.value)}
                     disabled={loading}
-                    className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+                    className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
                   >
                     {qr.label}
                   </button>
@@ -439,17 +482,19 @@ export default function WhatsAppBotWidget({
             >
               <input
                 type="text"
+                aria-label="WhatsApp message input"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Type 'view taxes', 'pay 1', 'confirm pay'..."
-                className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                placeholder="Type 'view taxes', 'pay 1', 'enquiry'..."
+                className="flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
               <button
                 type="submit"
+                aria-label="Send WhatsApp message"
                 disabled={loading || !input.trim()}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:opacity-40"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>
           </motion.div>

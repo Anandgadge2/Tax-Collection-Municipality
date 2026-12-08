@@ -2,9 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionOfficer } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
-  getActiveStorageProvider,
   resolveAssetLoaderUrl,
-  StorageProvider,
   uploadMunicipalAsset,
 } from "@/lib/storage";
 import { prisma } from "@/lib/prisma";
@@ -25,16 +23,35 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key") || "sample-property-doc";
-  const provider =
-    (searchParams.get("provider") as StorageProvider | null) ??
-    getActiveStorageProvider();
+  const key = searchParams.get("key");
+
+  if (key) {
+    return NextResponse.json(
+      {
+        provider: "cloudinary",
+        assetKey: key,
+        loaderUrl: resolveAssetLoaderUrl(key),
+      },
+      { headers }
+    );
+  }
+
+  const documents = await prisma.municipalDocument.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 25,
+    include: {
+      uploadedByOfficer: {
+        select: { name: true, employeeId: true },
+      },
+    },
+  });
 
   return NextResponse.json(
     {
-      provider,
-      assetKey: key,
-      loaderUrl: resolveAssetLoaderUrl(key, provider),
+      provider: "cloudinary",
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
+      folder: process.env.CLOUDINARY_UPLOAD_FOLDER || "civictax-municipal",
+      documents,
     },
     { headers }
   );
@@ -58,7 +75,10 @@ export async function POST(req: Request) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
-    const targetProvider = formData.get("provider") as StorageProvider | null;
+    const title = String(formData.get("title") || "").trim();
+    const category = String(
+      formData.get("category") || "PROPERTY_DOCUMENT"
+    ).trim();
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json(
@@ -73,19 +93,37 @@ export async function POST(req: Request) {
     const uploaded = await uploadMunicipalAsset(
       buffer,
       file.name,
-      file.type || "application/octet-stream",
-      targetProvider || undefined
+      file.type || "application/octet-stream"
     );
+
+    const document = await prisma.municipalDocument.create({
+      data: {
+        title: title || file.name,
+        fileName: file.name,
+        assetKey: uploaded.assetKey,
+        url: uploaded.url,
+        mimeType: file.type || "application/octet-stream",
+        bytes: uploaded.bytes,
+        category,
+        uploadedByOfficerId: officer.officerId,
+      },
+      include: {
+        uploadedByOfficer: {
+          select: { name: true, employeeId: true },
+        },
+      },
+    });
 
     await prisma.auditLog.create({
       data: {
         officerId: officer.officerId,
         actorType: "OFFICER",
         action: "MEDIA_ASSET_UPLOADED",
-        entityType: "StorageAsset",
-        entityId: uploaded.assetKey,
+        entityType: "MunicipalDocument",
+        entityId: document.id,
         details: {
-          provider: uploaded.provider,
+          provider: "cloudinary",
+          assetKey: uploaded.assetKey,
           url: uploaded.url,
           bytes: uploaded.bytes,
           simulated: Boolean(uploaded.simulated),
@@ -93,7 +131,7 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json(uploaded, { headers });
+    return NextResponse.json({ ...uploaded, document }, { headers });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Upload failed.";
     return NextResponse.json({ error: message }, { status: 500, headers });

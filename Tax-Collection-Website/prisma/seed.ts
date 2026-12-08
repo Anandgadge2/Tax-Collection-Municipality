@@ -1,4 +1,6 @@
 import {
+  EnquiryCategory,
+  EnquiryStatus,
   OfficerRole,
   PaymentChannel,
   PrismaClient,
@@ -238,6 +240,68 @@ async function main() {
         });
       }
     }
+  }
+
+  // 5. Seed initial Citizen Enquiries & WhatsApp Session (from WhatsApp Citizen channel)
+  await prisma.citizenEnquiry.upsert({
+    where: { enquiryCode: "ENQ-2026-1001" },
+    update: {},
+    create: {
+      enquiryCode: "ENQ-2026-1001",
+      citizenId: aarav.id,
+      phone: aarav.phone,
+      category: EnquiryCategory.PENALTY_WAIVER,
+      subject: "Late penalty review for PROP-2026-1042",
+      message:
+        "Hello officer, I was out of station during the billing window. Requesting a penalty waiver check on PROP-2026-1042 before I pay via WhatsApp.",
+      status: EnquiryStatus.OPEN,
+    },
+  });
+
+  await prisma.citizenEnquiry.upsert({
+    where: { enquiryCode: "ENQ-2026-1002" },
+    update: {},
+    create: {
+      enquiryCode: "ENQ-2026-1002",
+      citizenId: priya.id,
+      phone: priya.phone,
+      category: EnquiryCategory.PROPERTY_CORRECTION,
+      subject: "Shop area verification for MKT-SHOP-08",
+      message:
+        "Please verify the registered floor area for Shop #08 (560 sq.ft) in Heritage Market Arcade and update the assessment record.",
+      status: EnquiryStatus.IN_REVIEW,
+      officerNotes: "Assigned to Ward-04 inspector for measurement verification.",
+      resolvedByOfficerId: adminOfficer.id,
+    },
+  });
+
+  const existingSession = await prisma.whatsAppSession.findUnique({
+    where: { phone: aarav.phone },
+  });
+  if (!existingSession) {
+    await prisma.whatsAppSession.create({
+      data: {
+        phone: aarav.phone,
+        step: "MENU",
+        messages: {
+          create: [
+            { sender: "USER", text: "hi" },
+            {
+              sender: "BOT",
+              text: "Hello *Aarav Sharma* (CIT-2026-8841 | Ward-07)\nYour municipal property & shop tax records are synced.",
+            },
+            {
+              sender: "USER",
+              text: "Requesting penalty waiver review for PROP-2026-1042",
+            },
+            {
+              sender: "BOT",
+              text: "Your enquiry *ENQ-2026-1001* has been logged for the Municipality Officer.",
+            },
+          ],
+        },
+      },
+    });
   }
 
   console.log(

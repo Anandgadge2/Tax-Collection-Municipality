@@ -32,10 +32,12 @@ export async function GET(req: Request) {
     Math.max(1, parseInt(searchParams.get("limit") || "6", 10) || 6)
   );
   const category = searchParams.get("category") || "ALL";
+  const statusFilter = searchParams.get("status") || "ALL";
   const search = (searchParams.get("search") || "").trim();
 
   const where: Prisma.TaxRecordWhereInput = {
     ...(category !== "ALL" ? { category: category as TaxCategory } : {}),
+    ...(statusFilter !== "ALL" ? { status: statusFilter as TaxStatus } : {}),
     ...(search
       ? {
           OR: [

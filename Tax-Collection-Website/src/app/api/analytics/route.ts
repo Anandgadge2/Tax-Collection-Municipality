@@ -19,21 +19,26 @@ export async function GET(req: Request) {
     );
   }
 
-  const [taxes, properties, payments] = await Promise.all([
-    prisma.taxRecord.findMany({
-      include: {
-        citizen: true,
-        property: true,
-        payment: true,
-      },
-    }),
-    prisma.property.findMany({
-      select: { id: true, wardNo: true, usageType: true },
-    }),
-    prisma.payment.findMany({
-      select: { amount: true, channel: true, paidAt: true },
-    }),
-  ]);
+  const [taxes, properties, payments, openEnquiriesCount, activeSessionsCount] =
+    await Promise.all([
+      prisma.taxRecord.findMany({
+        include: {
+          citizen: true,
+          property: true,
+          payment: true,
+        },
+      }),
+      prisma.property.findMany({
+        select: { id: true, wardNo: true, usageType: true },
+      }),
+      prisma.payment.findMany({
+        select: { amount: true, channel: true, paidAt: true },
+      }),
+      prisma.citizenEnquiry.count({
+        where: { status: { in: ["OPEN", "IN_REVIEW"] } },
+      }),
+      prisma.whatsAppSession.count(),
+    ]);
 
   let totalBilled = 0;
   let totalCollected = 0;
@@ -171,6 +176,8 @@ export async function GET(req: Request) {
         collectionRate,
         totalAssessments: taxes.length,
         totalProperties: properties.length,
+        openEnquiriesCount,
+        activeSessionsCount,
       },
       channels: {
         whatsapp: { amount: whatsappAmount, count: whatsappCount },
