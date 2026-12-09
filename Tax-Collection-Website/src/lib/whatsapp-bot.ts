@@ -1,5 +1,4 @@
 import {
-  EnquiryCategory,
   PaymentChannel,
   Prisma,
   TaxStatus,
@@ -12,22 +11,25 @@ export interface BotQuickReply {
   value: string;
 }
 
+export interface BotInvoiceSummary {
+  invoiceNumber: string;
+  acknowledgementNumber: string;
+  receiptNumber: string;
+  transactionRef: string;
+  amount: number;
+  taxTitle: string;
+  assessmentId: string;
+  parcelOrShopNo: string;
+  paidAt: string;
+}
+
 export interface BotResponse {
   replyText: string;
   quickReplies: BotQuickReply[];
   step: string;
   synced: boolean;
-  invoice?: {
-    invoiceNumber: string;
-    acknowledgementNumber: string;
-    receiptNumber: string;
-    transactionRef: string;
-    amount: number;
-    taxTitle: string;
-    assessmentId: string;
-    parcelOrShopNo: string;
-    paidAt: string;
-  };
+  invoice?: BotInvoiceSummary;
+  invoices?: BotInvoiceSummary[];
 }
 
 /**
@@ -53,21 +55,6 @@ export function normalizePhone(phone: string): string {
   if (digits.length === 10) return `+91${digits}`;
   if (digits.startsWith("91") && digits.length === 12) return `+${digits}`;
   return `+${digits}`;
-}
-
-function enquiryCategoryLabel(cat: EnquiryCategory): string {
-  switch (cat) {
-    case "BILLING_DISPUTE":
-      return "Billing Dispute";
-    case "PENALTY_WAIVER":
-      return "Penalty Waiver";
-    case "PROPERTY_CORRECTION":
-      return "Property Correction";
-    case "RECEIPT_ISSUE":
-      return "Receipt / Invoice Issue";
-    case "GENERAL_ENQUIRY":
-      return "General Enquiry";
-  }
 }
 
 async function findCitizenByPhone(rawPhone: string) {
@@ -122,225 +109,6 @@ export async function handleWhatsAppMessage(
 
   const citizen = await findCitizenByPhone(phone);
 
-  // Handle Enquiry Input even if citizen is unregistered
-  if (
-    session.step === "ENQUIRY_INPUT" &&
-    lower !== "cancel" &&
-    lower !== "menu" &&
-    lower !== "hi"
-  ) {
-    const rawCat = session.selectedTaxId?.startsWith("ENQ_CAT:")
-      ? session.selectedTaxId.replace("ENQ_CAT:", "")
-      : "GENERAL_ENQUIRY";
-    const category = Object.values(EnquiryCategory).includes(
-      rawCat as EnquiryCategory
-    )
-      ? (rawCat as EnquiryCategory)
-      : EnquiryCategory.GENERAL_ENQUIRY;
-
-    const year = new Date().getFullYear();
-    const code = `ENQ-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const subject = `${enquiryCategoryLabel(category)}: ${text.slice(0, 48)}${
-      text.length > 48 ? "..." : ""
-    }`;
-
-    const createdEnquiry = await prisma.citizenEnquiry.create({
-      data: {
-        enquiryCode: code,
-        citizenId: citizen?.id ?? null,
-        phone,
-        category,
-        subject,
-        message: text,
-        status: "OPEN",
-      },
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        actorType: "WHATSAPP_BOT",
-        action: "CITIZEN_ENQUIRY_SUBMITTED",
-        entityType: "CitizenEnquiry",
-        entityId: createdEnquiry.id,
-        details: {
-          enquiryCode: code,
-          phone,
-          category,
-        },
-      },
-    });
-
-    const replyText =
-      `[OPEN] *Enquiry Submitted Successfully*\n\n` +
-      `- Ticket ID: *${code}*\n` +
-      `- Category: ${enquiryCategoryLabel(category)}\n` +
-      `- Status: *OPEN* (Synced to Municipality Officer Portal)\n\n` +
-      `An authorized Municipal Officer will review your request and update the status shortly. Type *enquiry status* anytime to check updates.`;
-
-    const quickReplies: BotQuickReply[] = citizen
-      ? [
-          { label: "Check Enquiry Status", value: "enquiry status" },
-          { label: "View Taxes & Dues", value: "view taxes" },
-          { label: "Main Menu", value: "menu" },
-        ]
-      : [
-          { label: "Check Enquiry Status", value: "enquiry status" },
-          { label: "Submit Another Enquiry", value: "enquiry" },
-        ];
-
-    const cleanReply = sanitizeForDb(replyText);
-
-    await prisma.whatsAppSession.update({
-      where: { id: session.id },
-      data: { step: "MENU", selectedTaxId: null },
-    });
-
-    await prisma.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: "BOT",
-        text: cleanReply,
-        metadata: { quickReplies } as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    return {
-      replyText: cleanReply,
-      quickReplies,
-      step: "MENU",
-      synced: true,
-    };
-  }
-
-  // Handle Enquiry Category Selection (works for both linked and unlinked citizens)
-  if (
-    lower === "enquiry" ||
-    lower === "support" ||
-    lower === "help" ||
-    lower === "submit enquiry"
-  ) {
-    const replyText =
-      `*Submit a Citizen Enquiry / Support Request*\n\n` +
-      `Your enquiry goes directly to the Municipality Officer Portal for review and status updates.\n\n` +
-      `Select a category below:`;
-    const quickReplies: BotQuickReply[] = [
-      { label: "Penalty Waiver / Billing", value: "enq:PENALTY_WAIVER" },
-      { label: "Property / Shop Correction", value: "enq:PROPERTY_CORRECTION" },
-      { label: "Receipt / Invoice Issue", value: "enq:RECEIPT_ISSUE" },
-      { label: "General Municipal Enquiry", value: "enq:GENERAL_ENQUIRY" },
-      { label: "Cancel", value: "menu" },
-    ];
-    const cleanReply = sanitizeForDb(replyText);
-
-    await prisma.whatsAppSession.update({
-      where: { id: session.id },
-      data: { step: "SELECT_ENQUIRY_CATEGORY", selectedTaxId: null },
-    });
-    await prisma.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: "BOT",
-        text: cleanReply,
-        metadata: { quickReplies } as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    return {
-      replyText: cleanReply,
-      quickReplies,
-      step: "SELECT_ENQUIRY_CATEGORY",
-      synced: true,
-    };
-  }
-
-  if (lower.startsWith("enq:")) {
-    const catKey = text.split(":")[1]?.trim().toUpperCase() || "GENERAL_ENQUIRY";
-    const category = Object.values(EnquiryCategory).includes(
-      catKey as EnquiryCategory
-    )
-      ? (catKey as EnquiryCategory)
-      : EnquiryCategory.GENERAL_ENQUIRY;
-
-    const replyText =
-      `*Category Selected: ${enquiryCategoryLabel(category)}*\n\n` +
-      `Please type your enquiry details (mention Assessment ID or Parcel/Shop No if applicable):`;
-    const quickReplies: BotQuickReply[] = [{ label: "Cancel", value: "menu" }];
-    const cleanReply = sanitizeForDb(replyText);
-
-    await prisma.whatsAppSession.update({
-      where: { id: session.id },
-      data: {
-        step: "ENQUIRY_INPUT",
-        selectedTaxId: `ENQ_CAT:${category}`,
-      },
-    });
-    await prisma.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: "BOT",
-        text: cleanReply,
-        metadata: { quickReplies } as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    return {
-      replyText: cleanReply,
-      quickReplies,
-      step: "ENQUIRY_INPUT",
-      synced: true,
-    };
-  }
-
-  if (lower === "enquiry status" || lower === "my enquiries") {
-    const enquiries = await prisma.citizenEnquiry.findMany({
-      where: { phone },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-    });
-
-    let replyText = "";
-    if (enquiries.length === 0) {
-      replyText = `No enquiries found for *${phone}*. Tap *Submit Enquiry* to raise a request.`;
-    } else {
-      const lines = enquiries.map(
-        (e, idx) =>
-          `${idx + 1}. *${e.enquiryCode}* [${e.status}]\n` +
-          `   ${e.subject}\n` +
-          (e.officerNotes
-            ? `   Officer Note: _${e.officerNotes}_`
-            : `   Status: Awaiting officer action`)
-      );
-      replyText = `*Your Recent Enquiries (${phone}):*\n\n${lines.join("\n\n")}`;
-    }
-
-    const quickReplies: BotQuickReply[] = [
-      { label: "Submit Enquiry", value: "enquiry" },
-      { label: "View Taxes & Dues", value: "view taxes" },
-      { label: "Main Menu", value: "menu" },
-    ];
-    const cleanReply = sanitizeForDb(replyText);
-
-    await prisma.whatsAppSession.update({
-      where: { id: session.id },
-      data: { step: "MENU", selectedTaxId: null },
-    });
-    await prisma.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: "BOT",
-        text: cleanReply,
-        metadata: { quickReplies } as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    return {
-      replyText: cleanReply,
-      quickReplies,
-      step: "MENU",
-      synced: true,
-    };
-  }
-
   if (!citizen) {
     const reply = sanitizeForDb(
       `Welcome to *CivicTax Municipal WhatsApp Bot*\n\n` +
@@ -386,6 +154,7 @@ export async function handleWhatsAppMessage(
   let replyText = "";
   let quickReplies: BotQuickReply[] = [];
   let invoiceData: BotResponse["invoice"] | undefined;
+  let invoicesData: BotInvoiceSummary[] | undefined;
 
   if (
     lower === "hi" ||
@@ -438,10 +207,26 @@ export async function handleWhatsAppMessage(
       replyText = `*Your Paid Tax Invoices, Receipts & Acknowledgements:*\n\n${lines.join(
         "\n\n"
       )}`;
+      const historyInvoices = paidTaxes
+        .filter((t) => t.payment?.invoice)
+        .map((t) => ({
+          invoiceNumber: t.payment!.invoice!.invoiceNumber,
+          acknowledgementNumber: t.payment!.invoice!.acknowledgementNumber,
+          receiptNumber: t.payment!.invoice!.receiptNumber,
+          transactionRef: t.payment!.transactionRef,
+          amount: Number(t.payment!.amount),
+          taxTitle: t.title,
+          assessmentId: t.assessmentId,
+          parcelOrShopNo: t.property.parcelOrShopNo,
+          paidAt: t.payment!.paidAt.toISOString(),
+        }));
+      if (historyInvoices.length > 0) {
+        invoicesData = historyInvoices;
+      }
     }
     quickReplies = [
       { label: "View & Pay Dues", value: "view and pay" },
-      { label: "Submit Enquiry", value: "enquiry" },
+      { label: "View Taxes & Dues", value: "view taxes" },
       { label: "Main Menu", value: "menu" },
     ];
   } else if (
@@ -456,7 +241,6 @@ export async function handleWhatsAppMessage(
       replyText = `Great news, *${citizen.name}*! All your municipal taxes are *PAID*.\nTotal Due: *Rs. 0*`;
       quickReplies = [
         { label: "Paid Receipts & Invoices", value: "history" },
-        { label: "Submit Enquiry", value: "enquiry" },
         { label: "Main Menu", value: "menu" },
       ];
     } else {
@@ -480,7 +264,7 @@ export async function handleWhatsAppMessage(
           label: `View & Pay #${idx + 1} (${formatBotINR(t.totalAmount)})`,
           value: `pay ${idx + 1}`,
         })),
-        { label: "Submit Enquiry", value: "enquiry" },
+        { label: "Paid Receipts & Invoices", value: "history" },
         { label: "Main Menu", value: "menu" },
       ];
     }
@@ -638,13 +422,11 @@ export async function handleWhatsAppMessage(
       `Here is what I can help you with on *CivicTax WhatsApp*:\n` +
       `- Type *view taxes* to check your Property & Shop Rent dues\n` +
       `- Type *view and pay* to settle any pending tax\n` +
-      `- Type *history* to view your Invoices, Receipts & Acknowledgements\n` +
-      `- Type *enquiry* to send a request or dispute to a Municipal Officer`;
+      `- Type *history* to view & print your Invoices, Receipts & Acknowledgements`;
     quickReplies = [
       { label: "View Taxes & Dues", value: "view taxes" },
       { label: "View & Pay", value: "view and pay" },
       { label: "Paid Receipts & Invoices", value: "history" },
-      { label: "Submit Enquiry", value: "enquiry" },
     ];
   }
 
@@ -660,9 +442,11 @@ export async function handleWhatsAppMessage(
       sessionId: session.id,
       sender: "BOT",
       text: cleanReply,
-      metadata: (invoiceData
-        ? { invoice: invoiceData, quickReplies }
-        : { quickReplies }) as unknown as Prisma.InputJsonValue,
+      metadata: {
+        quickReplies,
+        ...(invoiceData ? { invoice: invoiceData } : {}),
+        ...(invoicesData ? { invoices: invoicesData } : {}),
+      } as unknown as Prisma.InputJsonValue,
     },
   });
 
@@ -672,5 +456,6 @@ export async function handleWhatsAppMessage(
     step: nextStep,
     synced: true,
     invoice: invoiceData,
+    invoices: invoicesData,
   };
 }

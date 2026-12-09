@@ -83,22 +83,24 @@ export default function OfficerDashboardPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("analytics");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [taxFilterOpen, setTaxFilterOpen] = useState(false);
+  const [openTaxMenu, setOpenTaxMenu] = useState<
+    "merged" | "category" | "status" | null
+  >(null);
   const taxFilterRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    if (!taxFilterOpen) return;
+    if (!openTaxMenu) return;
     const handleOutside = (e: MouseEvent) => {
       if (
         taxFilterRef.current &&
         !taxFilterRef.current.contains(e.target as Node)
       ) {
-        setTaxFilterOpen(false);
+        setOpenTaxMenu(null);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setTaxFilterOpen(false);
+      if (e.key === "Escape") setOpenTaxMenu(null);
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleKey);
@@ -106,7 +108,7 @@ export default function OfficerDashboardPage() {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleKey);
     };
-  }, [taxFilterOpen]);
+  }, [openTaxMenu]);
   const [taxPage, setTaxPage] = useState(1);
   const [propPage, setPropPage] = useState(1);
   const [invPage, setInvPage] = useState(1);
@@ -456,7 +458,13 @@ export default function OfficerDashboardPage() {
 
   if (officerQuery.isLoading || taxesQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-7xl space-y-6 p-8">
+      <div
+        className={`w-full space-y-6 py-8 ${
+          isSidebarExpanded
+            ? "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+            : "px-4 sm:px-3.5 lg:px-4"
+        }`}
+      >
         <div className="h-16 animate-pulse rounded-2xl bg-slate-200" />
         <div className="grid gap-4 md:grid-cols-4">
           <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
@@ -794,7 +802,13 @@ export default function OfficerDashboardPage() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col scroll-smooth">
         {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
+        <header
+          className={`sticky top-0 z-30 border-b border-slate-200 bg-white/95 py-3 backdrop-blur-md transition-[padding] duration-200 ${
+            isSidebarExpanded
+              ? "px-4 sm:px-6 lg:px-8"
+              : "px-4 sm:px-3.5 lg:px-4"
+          }`}
+        >
           <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-4">
             {/* Top Row: Menu + Title + Mobile Quick Utility Icons */}
             <div className="flex items-center justify-between gap-2.5 md:min-w-0">
@@ -930,7 +944,13 @@ export default function OfficerDashboardPage() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl space-y-6 p-4 pb-24 sm:p-6 lg:p-8">
+        <main
+          className={`w-full space-y-6 py-4 pb-24 transition-[padding,max-width] duration-200 sm:py-6 lg:py-8 ${
+            isSidebarExpanded
+              ? "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+              : "px-4 sm:px-3.5 lg:px-4"
+          }`}
+        >
           {/* 4 KPI Cards (Data Analytics tab only) */}
           {activeTab === "analytics" && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -1080,8 +1100,8 @@ export default function OfficerDashboardPage() {
           {/* TAB 1: TAX ASSESSMENTS */}
           {activeTab === "taxes" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-nowrap">
-                <div className="order-1 relative min-w-0 flex-1 sm:max-w-xs">
+              <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-nowrap">
+                <div className="order-1 relative min-w-0 flex-1">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -1103,16 +1123,30 @@ export default function OfficerDashboardPage() {
 
                 <div
                   ref={taxFilterRef}
-                  className="order-3 relative w-full min-w-0 sm:order-2 sm:ml-auto sm:w-auto"
+                  className="order-3 w-full min-w-0 sm:order-2 sm:w-auto sm:shrink-0"
                 >
                   {(() => {
+                    const categoryOptions = [
+                      { value: "ALL", label: "All Categories" },
+                      { value: "PROPERTY_TAX", label: "Property Tax" },
+                      { value: "SHOP_RENT_TAX", label: "Shop Rent Tax" },
+                      { value: "WATER_TAX", label: "Water Tax" },
+                      { value: "TRADE_LICENSE", label: "Trade License" },
+                    ];
+                    const statusOptions = [
+                      { value: "ALL", label: "All Statuses" },
+                      { value: "PENDING", label: "Pending" },
+                      { value: "OVERDUE", label: "Overdue" },
+                      { value: "PAID", label: "Paid" },
+                    ];
+
                     const currentVal =
                       categoryFilter !== "ALL"
                         ? `CAT:${categoryFilter}`
                         : statusFilter !== "ALL"
                           ? `STAT:${statusFilter}`
                           : "ALL";
-                    const options = [
+                    const mergedOptions = [
                       {
                         group: "ALL",
                         value: "ALL",
@@ -1154,10 +1188,17 @@ export default function OfficerDashboardPage() {
                         label: "Status: Paid",
                       },
                     ];
-                    const activeOption =
-                      options.find((o) => o.value === currentVal) ?? options[0];
+                    const activeMerged =
+                      mergedOptions.find((o) => o.value === currentVal) ??
+                      mergedOptions[0];
+                    const activeCategory =
+                      categoryOptions.find((o) => o.value === categoryFilter) ??
+                      categoryOptions[0];
+                    const activeStatus =
+                      statusOptions.find((o) => o.value === statusFilter) ??
+                      statusOptions[0];
 
-                    const selectFilter = (val: string) => {
+                    const selectMerged = (val: string) => {
                       if (val.startsWith("CAT:")) {
                         setCategoryFilter(val.slice(4));
                         setStatusFilter("ALL");
@@ -1169,94 +1210,245 @@ export default function OfficerDashboardPage() {
                         setStatusFilter("ALL");
                       }
                       setTaxPage(1);
-                      setTaxFilterOpen(false);
+                      setOpenTaxMenu(null);
                     };
 
                     return (
                       <>
-                        <button
-                          type="button"
-                          aria-label="Filter by category or status"
-                          aria-expanded={taxFilterOpen}
-                          aria-haspopup="listbox"
-                          onClick={() => setTaxFilterOpen((o) => !o)}
-                          className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/80 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 sm:w-56"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <Filter
-                              className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                        {/* Mobile (< sm): Merged Category & Status Dropdown */}
+                        <div className="relative sm:hidden">
+                          <button
+                            type="button"
+                            aria-label="Filter by category or status"
+                            aria-expanded={openTaxMenu === "merged"}
+                            aria-haspopup="listbox"
+                            onClick={() =>
+                              setOpenTaxMenu((m) =>
+                                m === "merged" ? null : "merged"
+                              )
+                            }
+                            className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/80 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <Filter
+                                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">
+                                {activeMerged.label}
+                              </span>
+                            </span>
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                                openTaxMenu === "merged" ? "rotate-180" : ""
+                              }`}
                               aria-hidden="true"
                             />
-                            <span className="truncate">
-                              {activeOption.label}
-                            </span>
-                          </span>
-                          <ChevronDown
-                            className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
-                              taxFilterOpen ? "rotate-180" : ""
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
+                          </button>
 
-                        {taxFilterOpen && (
-                          <div
-                            role="listbox"
-                            aria-label="Category and Status filters"
-                            className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl sm:left-auto sm:w-64"
-                          >
-                            {["ALL", "By Category", "By Status"].map(
-                              (groupName) => {
-                                const groupItems = options.filter(
-                                  (o) => o.group === groupName
-                                );
-                                return (
-                                  <div
-                                    key={groupName}
-                                    className={
-                                      groupName !== "ALL"
-                                        ? "mt-1 border-t border-slate-100 pt-1"
-                                        : ""
-                                    }
-                                  >
-                                    {groupName !== "ALL" && (
-                                      <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                        {groupName}
-                                      </div>
-                                    )}
-                                    {groupItems.map((opt) => {
-                                      const selected = opt.value === currentVal;
-                                      return (
-                                        <button
-                                          key={opt.value}
-                                          type="button"
-                                          role="option"
-                                          aria-selected={selected}
-                                          onClick={() => selectFilter(opt.value)}
-                                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
-                                            selected
-                                              ? "bg-emerald-50 font-semibold text-emerald-800"
-                                              : "text-slate-700 hover:bg-slate-100/80"
-                                          }`}
-                                        >
-                                          <span className="truncate">
-                                            {opt.label}
-                                          </span>
-                                          {selected && (
-                                            <Check
-                                              className="h-3.5 w-3.5 shrink-0 text-emerald-700"
-                                              aria-hidden="true"
-                                            />
-                                          )}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                );
+                          {openTaxMenu === "merged" && (
+                            <div
+                              role="listbox"
+                              aria-label="Category and Status filters"
+                              className="liquid-glass absolute left-0 right-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-xl"
+                            >
+                              {["ALL", "By Category", "By Status"].map(
+                                (groupName) => {
+                                  const groupItems = mergedOptions.filter(
+                                    (o) => o.group === groupName
+                                  );
+                                  return (
+                                    <div
+                                      key={groupName}
+                                      className={
+                                        groupName !== "ALL"
+                                          ? "mt-1 border-t border-slate-100 pt-1"
+                                          : ""
+                                      }
+                                    >
+                                      {groupName !== "ALL" && (
+                                        <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                          {groupName}
+                                        </div>
+                                      )}
+                                      {groupItems.map((opt) => {
+                                        const selected =
+                                          opt.value === currentVal;
+                                        return (
+                                          <button
+                                            key={opt.value}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={selected}
+                                            onClick={() =>
+                                              selectMerged(opt.value)
+                                            }
+                                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                                              selected
+                                                ? "bg-emerald-50 font-semibold text-emerald-800"
+                                                : "text-slate-700 hover:bg-slate-100/80"
+                                            }`}
+                                          >
+                                            <span className="truncate">
+                                              {opt.label}
+                                            </span>
+                                            {selected && (
+                                              <Check
+                                                className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                                                aria-hidden="true"
+                                              />
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Tablet & Laptop (sm+): Split Category & Status Dropdowns */}
+                        <div className="hidden sm:flex sm:items-center sm:gap-2">
+                          {/* Category Dropdown */}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              aria-label="Filter by category"
+                              aria-expanded={openTaxMenu === "category"}
+                              aria-haspopup="listbox"
+                              onClick={() =>
+                                setOpenTaxMenu((m) =>
+                                  m === "category" ? null : "category"
+                                )
                               }
+                              className="flex h-9 w-40 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/80 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:w-44"
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <Filter
+                                  className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                  {activeCategory.label}
+                                </span>
+                              </span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                                  openTaxMenu === "category" ? "rotate-180" : ""
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </button>
+
+                            {openTaxMenu === "category" && (
+                              <div
+                                role="listbox"
+                                aria-label="Tax Categories"
+                                className="liquid-glass absolute right-0 top-full z-40 mt-1.5 w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-xl"
+                              >
+                                {categoryOptions.map((opt) => {
+                                  const selected = opt.value === categoryFilter;
+                                  return (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={selected}
+                                      onClick={() => {
+                                        setCategoryFilter(opt.value);
+                                        setTaxPage(1);
+                                        setOpenTaxMenu(null);
+                                      }}
+                                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                                        selected
+                                          ? "bg-emerald-50 font-semibold text-emerald-800"
+                                          : "text-slate-700 hover:bg-slate-100/80"
+                                      }`}
+                                    >
+                                      <span className="truncate">
+                                        {opt.label}
+                                      </span>
+                                      {selected && (
+                                        <Check
+                                          className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             )}
                           </div>
-                        )}
+
+                          {/* Status Dropdown */}
+                          <div className="relative">
+                            <button
+                              type="button"
+                              aria-label="Filter by status"
+                              aria-expanded={openTaxMenu === "status"}
+                              aria-haspopup="listbox"
+                              onClick={() =>
+                                setOpenTaxMenu((m) =>
+                                  m === "status" ? null : "status"
+                                )
+                              }
+                              className="flex h-9 w-32 items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100/80 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 lg:w-36"
+                            >
+                              <span className="truncate">
+                                {activeStatus.label}
+                              </span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                                  openTaxMenu === "status" ? "rotate-180" : ""
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </button>
+
+                            {openTaxMenu === "status" && (
+                              <div
+                                role="listbox"
+                                aria-label="Tax Statuses"
+                                className="liquid-glass absolute right-0 top-full z-40 mt-1.5 w-40 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-xl"
+                              >
+                                {statusOptions.map((opt) => {
+                                  const selected = opt.value === statusFilter;
+                                  return (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={selected}
+                                      onClick={() => {
+                                        setStatusFilter(opt.value);
+                                        setTaxPage(1);
+                                        setOpenTaxMenu(null);
+                                      }}
+                                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                                        selected
+                                          ? "bg-emerald-50 font-semibold text-emerald-800"
+                                          : "text-slate-700 hover:bg-slate-100/80"
+                                      }`}
+                                    >
+                                      <span className="truncate">
+                                        {opt.label}
+                                      </span>
+                                      {selected && (
+                                        <Check
+                                          className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </>
                     );
                   })()}
@@ -1759,8 +1951,8 @@ export default function OfficerDashboardPage() {
           {/* TAB 2: PROPERTY & SHOP REGISTRY */}
           {activeTab === "properties" && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-                <div className="relative min-w-0 flex-1 sm:max-w-xs">
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:gap-3">
+                <div className="relative min-w-0 flex-1">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -2053,8 +2245,8 @@ export default function OfficerDashboardPage() {
           {/* TAB 4: RECEIPTS, INVOICES & ACKNOWLEDGEMENTS */}
           {activeTab === "invoices" && (
             <div className="space-y-4">
-              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:max-w-xs">
+              <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="relative min-w-0 w-full sm:flex-1">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
@@ -2073,7 +2265,7 @@ export default function OfficerDashboardPage() {
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
-                <span className="text-xs font-semibold text-slate-600">
+                <span className="shrink-0 text-xs font-semibold text-slate-600">
                   Official Receipts, Invoices &amp; Acknowledgements
                 </span>
               </div>

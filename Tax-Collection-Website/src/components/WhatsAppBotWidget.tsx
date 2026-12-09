@@ -14,11 +14,23 @@ import {
   Radio,
   Minus,
   Maximize2,
+  Printer,
 } from "lucide-react";
+import InvoiceModal, { InvoiceModalData } from "./InvoiceModal";
 
 interface QuickReply {
   label: string;
   value: string;
+}
+
+interface WhatsAppInvoiceSummary {
+  invoiceNumber: string;
+  acknowledgementNumber: string;
+  receiptNumber: string;
+  transactionRef: string;
+  amount: number;
+  taxTitle: string;
+  assessmentId: string;
 }
 
 interface ChatMsg {
@@ -29,15 +41,8 @@ interface ChatMsg {
   createdAt?: string;
   metadata?: {
     quickReplies?: QuickReply[];
-    invoice?: {
-      invoiceNumber: string;
-      acknowledgementNumber: string;
-      receiptNumber: string;
-      transactionRef: string;
-      amount: number;
-      taxTitle: string;
-      assessmentId: string;
-    };
+    invoice?: WhatsAppInvoiceSummary;
+    invoices?: WhatsAppInvoiceSummary[];
   };
 }
 
@@ -53,7 +58,7 @@ const DEFAULT_QUICK_REPLIES: QuickReply[] = [
   { label: "Hi / Sync Citizen Dues", value: "hi" },
   { label: "View Taxes & Dues", value: "view taxes" },
   { label: "View & Pay", value: "view and pay" },
-  { label: "Submit Enquiry", value: "enquiry" },
+  { label: "Paid Receipts & Invoices", value: "history" },
 ];
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -125,6 +130,30 @@ export default function WhatsAppBotWidget({
   );
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingInv, setLoadingInv] = useState<string | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceModalData | null>(
+    null
+  );
+
+  const handleViewReceipt = async (invoiceNumber: string) => {
+    if (!invoiceNumber || !phone || loadingInv) return;
+    setLoadingInv(invoiceNumber);
+    try {
+      const res = await fetch(
+        `/api/whatsapp/receipt?invoiceNumber=${encodeURIComponent(
+          invoiceNumber
+        )}&phone=${encodeURIComponent(phone)}&format=json`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.invoice) {
+        setActiveInvoice(data.invoice);
+      }
+    } finally {
+      setLoadingInv(null);
+    }
+  };
   const [isDraggable, setIsDraggable] = useState(false);
   const [sizeMode, setSizeMode] = useState<"minimized" | "default">("default");
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +288,7 @@ export default function WhatsAppBotWidget({
           metadata: {
             quickReplies: data.quickReplies,
             invoice: data.invoice,
+            invoices: data.invoices,
           },
         };
         setMessages((prev) => [...prev, botMsg]);
@@ -485,10 +515,9 @@ export default function WhatsAppBotWidget({
                 >
                   {messages.length === 0 && (
                     <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
-                      Tap <strong>Hi / Sync Citizen Dues</strong> to check dues &amp;
-                      pay via <strong>View &amp; Pay</strong>, or tap{" "}
-                      <strong>Submit Enquiry</strong> to send a citizen ticket to the
-                      Officer Portal.
+                      Tap <strong>Hi / Sync Citizen Dues</strong> to check dues,
+                      pay via <strong>View &amp; Pay</strong>, or view &amp; print{" "}
+                      <strong>Paid Receipts &amp; Invoices</strong>.
                     </div>
                   )}
 
@@ -529,8 +558,73 @@ export default function WhatsAppBotWidget({
                                 ACK: {m.metadata.invoice.acknowledgementNumber}
                               </div>
                             </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleViewReceipt(
+                                  m.metadata!.invoice!.invoiceNumber
+                                )
+                              }
+                              disabled={
+                                loadingInv === m.metadata.invoice.invoiceNumber
+                              }
+                              className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                            >
+                              <Printer
+                                className="h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {loadingInv === m.metadata.invoice.invoiceNumber
+                                  ? "Opening Receipt..."
+                                  : "View & Print Official Receipt"}
+                              </span>
+                            </button>
                           </div>
                         )}
+
+                        {m.metadata?.invoices &&
+                          m.metadata.invoices.length > 0 && (
+                            <div className="mt-2.5 space-y-2">
+                              {m.metadata.invoices.map((inv) => (
+                                <div
+                                  key={inv.invoiceNumber}
+                                  className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-2.5 text-[11px]"
+                                >
+                                  <div className="flex items-center justify-between gap-2 font-semibold text-emerald-900">
+                                    <span className="truncate">
+                                      {inv.taxTitle}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-[10px] text-emerald-700">
+                                      {inv.invoiceNumber}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 font-mono text-[10px] text-slate-600">
+                                    RCP: {inv.receiptNumber} • ACK:{" "}
+                                    {inv.acknowledgementNumber}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleViewReceipt(inv.invoiceNumber)
+                                    }
+                                    disabled={loadingInv === inv.invoiceNumber}
+                                    className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                                  >
+                                    <Printer
+                                      className="h-3.5 w-3.5 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      {loadingInv === inv.invoiceNumber
+                                        ? "Opening Receipt..."
+                                        : "View & Print Receipt / Invoice"}
+                                    </span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
 
                         <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
                           <span>{m.sender === "USER" ? "Citizen" : "Bot"}</span>
@@ -584,7 +678,7 @@ export default function WhatsAppBotWidget({
                     aria-label="WhatsApp message input"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type 'view taxes', 'pay 1', 'enquiry'..."
+                    placeholder="Type 'view taxes', 'pay 1', 'history'..."
                     className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                   <button
@@ -601,6 +695,11 @@ export default function WhatsAppBotWidget({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <InvoiceModal
+        invoice={activeInvoice}
+        onClose={() => setActiveInvoice(null)}
+      />
     </>
   );
 }

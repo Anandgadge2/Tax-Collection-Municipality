@@ -45,7 +45,7 @@ export default function InvoiceModal({ invoice, onClose }: InvoiceModalProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4"
           onClick={onClose}
         >
           <motion.div
