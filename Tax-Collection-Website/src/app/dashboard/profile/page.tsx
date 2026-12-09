@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ProfilePageSkeleton } from "@/components/Skeleton";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -80,13 +81,7 @@ export default function OfficerProfilePage() {
 
       <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {meQuery.isLoading ? (
-          <div className="space-y-4">
-            <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/70" />
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/70" />
-              <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-slate-200/70" />
-            </div>
-          </div>
+          <ProfilePageSkeleton />
         ) : !officer ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
             <p className="text-sm font-semibold text-slate-800">

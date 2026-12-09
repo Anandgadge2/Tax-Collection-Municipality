@@ -43,10 +43,21 @@ import {
   Menu,
   Pencil,
   AlertCircle,
+  BellRing,
+  Globe,
 } from "lucide-react";
+import {
+  DASHBOARD_LANGUAGES,
+  DASHBOARD_TEXT,
+  DashboardLang,
+} from "@/lib/dashboard-i18n";
 import InvoiceModal, { InvoiceModalData } from "@/components/InvoiceModal";
 import WhatsAppBotWidget from "@/components/WhatsAppBotWidget";
 import Pagination from "@/components/Pagination";
+import {
+  DashboardShellSkeleton,
+  ResponsiveListTableSkeleton,
+} from "@/components/Skeleton";
 import AnalyticsOverviewTab from "./_components/AnalyticsOverviewTab";
 import EditTaxModal from "./_components/EditTaxModal";
 import CloudinaryVaultTab from "./_components/CloudinaryVaultTab";
@@ -81,8 +92,13 @@ export default function OfficerDashboardPage() {
   }>({ field: "srNo", dir: "asc" });
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("analytics");
+  const [dashboardLang, setDashboardLang] = useState<DashboardLang>("en");
+  const t = DASHBOARD_TEXT[dashboardLang];
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [openTaxMenu, setOpenTaxMenu] = useState<
     "merged" | "category" | "status" | null
   >(null);
@@ -109,6 +125,27 @@ export default function OfficerDashboardPage() {
       document.removeEventListener("keydown", handleKey);
     };
   }, [openTaxMenu]);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        langMenuRef.current &&
+        !langMenuRef.current.contains(e.target as Node)
+      ) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [langMenuOpen]);
   const [taxPage, setTaxPage] = useState(1);
   const [propPage, setPropPage] = useState(1);
   const [invPage, setInvPage] = useState(1);
@@ -117,6 +154,15 @@ export default function OfficerDashboardPage() {
     useState<InvoiceModalData | null>(null);
   const [editingTax, setEditingTax] = useState<TaxRecordItem | null>(null);
   const [botOpen, setBotOpen] = useState(false);
+  const [botPhone, setBotPhone] = useState("+919876543210");
+  const [reminderPendingId, setReminderPendingId] = useState<string | null>(
+    null
+  );
+  const [reminderNotice, setReminderNotice] = useState<{
+    message: string;
+    phone: string | null;
+    isError?: boolean;
+  } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [formError, setFormError] = useState("");
   const [taxForm, setTaxForm] = useState({
@@ -152,7 +198,7 @@ export default function OfficerDashboardPage() {
   const analyticsQuery = useQuery({
     queryKey: ["analytics"],
     queryFn: async () => {
-      const res = await fetch("/api/analytics");
+      const res = await fetch("/api/analytics", { cache: "no-store" });
       if (res.status === 401) {
         router.push("/");
         throw new Error("Unauthorized");
@@ -172,7 +218,9 @@ export default function OfficerDashboardPage() {
         status: statusFilter,
         search: searchQuery,
       });
-      const res = await fetch(`/api/taxes?${params.toString()}`);
+      const res = await fetch(`/api/taxes?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (res.status === 401) {
         router.push("/");
         throw new Error("Unauthorized");
@@ -201,7 +249,9 @@ export default function OfficerDashboardPage() {
         limit: "6",
         search: searchQuery,
       });
-      const res = await fetch(`/api/properties?${params.toString()}`);
+      const res = await fetch(`/api/properties?${params.toString()}`, {
+        cache: "no-store",
+      });
       return (await res.json()) as {
         properties: PropertyInfo[];
         pagination: PaginationMeta;
@@ -219,7 +269,9 @@ export default function OfficerDashboardPage() {
         limit: "8",
         search: searchQuery,
       });
-      const res = await fetch(`/api/invoices?${params.toString()}`);
+      const res = await fetch(`/api/invoices?${params.toString()}`, {
+        cache: "no-store",
+      });
       return (await res.json()) as {
         invoices: InvoiceRecord[];
         pagination: PaginationMeta;
@@ -279,14 +331,75 @@ export default function OfficerDashboardPage() {
     },
   });
 
+  const reminderMutation = useMutation({
+    mutationFn: async (payload: {
+      mode: "single" | "broadcast_overdue";
+      taxRecordId?: string;
+    }) => {
+      if (payload.mode === "single" && payload.taxRecordId) {
+        setReminderPendingId(payload.taxRecordId);
+      } else {
+        setReminderPendingId("BROADCAST");
+      }
+      const res = await fetch("/api/whatsapp/reminder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send WhatsApp reminder.");
+      }
+      return data as {
+        success: boolean;
+        sentCount: number;
+        citizenCount: number;
+        notifiedPhones: string[];
+        primaryPhone: string | null;
+      };
+    },
+    onSuccess: (data, vars) => {
+      setReminderNotice({
+        message:
+          vars.mode === "broadcast_overdue"
+            ? `Broadcasted official overdue notice to ${data.citizenCount} citizen${data.citizenCount === 1 ? "" : "s"} (${data.sentCount} overdue bill${data.sentCount === 1 ? "" : "s"}).`
+            : `Official reminder pushed to citizen's WhatsApp chat (${data.primaryPhone ?? ""}).`,
+        phone: data.primaryPhone,
+      });
+    },
+    onError: (err) => {
+      setReminderNotice({
+        message:
+          err instanceof Error
+            ? err.message
+            : "Could not send WhatsApp reminder.",
+        phone: null,
+        isError: true,
+      });
+    },
+    onSettled: () => {
+      setReminderPendingId(null);
+    },
+  });
+
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     queryClient.clear();
     router.push("/");
   };
 
-  const handleRefresh = () => {
-    queryClient.invalidateQueries();
+  const handleRefresh = async () => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries(),
+        queryClient.refetchQueries({ type: "active" }),
+        new Promise((r) => setTimeout(r, 350)),
+      ]);
+    } finally {
+      setManualRefreshing(false);
+    }
   };
 
   const handleSort = (field: string) => {
@@ -457,23 +570,7 @@ export default function OfficerDashboardPage() {
   };
 
   if (officerQuery.isLoading || taxesQuery.isLoading) {
-    return (
-      <div
-        className={`w-full space-y-6 py-8 ${
-          isSidebarExpanded
-            ? "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
-            : "px-4 sm:px-3.5 lg:px-4"
-        }`}
-      >
-        <div className="h-16 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="grid gap-4 md:grid-cols-4">
-          <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-          <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-          <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-          <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-        </div>
-      </div>
-    );
+    return <DashboardShellSkeleton isSidebarExpanded={isSidebarExpanded} />;
   }
 
   const navItems: {
@@ -482,14 +579,15 @@ export default function OfficerDashboardPage() {
     icon: typeof BarChart3;
     badge?: number;
   }[] = [
-      { id: "analytics", label: "Data Analytics", icon: BarChart3 },
-      { id: "taxes", label: "Tax Assessments", icon: LayoutDashboard },
-      { id: "properties", label: "Property & Shops", icon: Building2 },
-      { id: "invoices", label: "Receipts & Invoices", icon: ReceiptText },
-      { id: "storage", label: "Cloudinary Vault", icon: Cloud },
+      { id: "analytics", label: t.nav.analytics, icon: BarChart3 },
+      { id: "taxes", label: t.nav.taxes, icon: LayoutDashboard },
+      { id: "properties", label: t.nav.properties, icon: Building2 },
+      { id: "invoices", label: t.nav.invoices, icon: ReceiptText },
+      { id: "storage", label: t.nav.storage, icon: Cloud },
     ];
 
   const isRefreshing =
+    manualRefreshing ||
     analyticsQuery.isFetching ||
     taxesQuery.isFetching ||
     propertiesQuery.isFetching ||
@@ -544,10 +642,10 @@ export default function OfficerDashboardPage() {
               {isSidebarExpanded && (
                 <div className="min-w-0">
                   <div className="truncate whitespace-nowrap text-sm font-bold leading-tight text-slate-900">
-                    CivicTax Portal
+                    {t.portalName}
                   </div>
                   <div className="truncate whitespace-nowrap text-[11px] font-medium text-slate-600">
-                    Municipal Officer Desk
+                    {t.portalSubtitle}
                   </div>
                 </div>
               )}
@@ -557,7 +655,7 @@ export default function OfficerDashboardPage() {
             <div className="space-y-1.5">
               {isSidebarExpanded && (
                 <p className="whitespace-nowrap px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Command Modules
+                  {t.commandModules}
                 </p>
               )}
               <nav className="space-y-1">
@@ -637,7 +735,7 @@ export default function OfficerDashboardPage() {
                       {officer?.employeeId} • {officer?.role}
                     </div>
                     <div className="whitespace-nowrap text-[10px] font-semibold text-emerald-800">
-                      Ward: {officer?.wardAssigned || "ALL"}
+                      {t.ward}: {officer?.wardAssigned || "ALL"}
                     </div>
                   </div>
                 </div>
@@ -667,7 +765,7 @@ export default function OfficerDashboardPage() {
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {isSidebarExpanded && (
-                <span className="whitespace-nowrap">Sign Out</span>
+                <span className="whitespace-nowrap">{t.signOut}</span>
               )}
             </button>
           </div>
@@ -699,10 +797,10 @@ export default function OfficerDashboardPage() {
                     </div>
                     <div>
                       <div className="text-sm font-bold leading-tight text-slate-900">
-                        CivicTax Portal
+                        {t.portalName}
                       </div>
                       <div className="text-[11px] font-medium text-slate-600">
-                        Municipal Officer Desk
+                        {t.portalSubtitle}
                       </div>
                     </div>
                   </div>
@@ -718,7 +816,7 @@ export default function OfficerDashboardPage() {
 
                 <div className="space-y-1.5">
                   <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Command Modules
+                    {t.commandModules}
                   </p>
                   <nav className="space-y-1">
                     {navItems.map((item) => {
@@ -775,7 +873,7 @@ export default function OfficerDashboardPage() {
                         {officer?.employeeId} • {officer?.role}
                       </div>
                       <div className="text-[10px] font-semibold text-emerald-800">
-                        Ward: {officer?.wardAssigned || "ALL"}
+                        {t.ward}: {officer?.wardAssigned || "ALL"}
                       </div>
                     </div>
                   </div>
@@ -791,7 +889,7 @@ export default function OfficerDashboardPage() {
                   className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
                 >
                   <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Sign Out</span>
+                  <span>{t.signOut}</span>
                 </button>
               </div>
             </motion.aside>
@@ -823,7 +921,7 @@ export default function OfficerDashboardPage() {
                 </button>
                 <div className="min-w-0">
                   <h1 className="text-[15px] font-bold leading-snug tracking-tight text-slate-900 sm:text-lg">
-                    Municipality Officer Command Center
+                    {t.headerTitle}
                   </h1>
                 </div>
               </div>
@@ -833,8 +931,9 @@ export default function OfficerDashboardPage() {
                 <button
                   type="button"
                   onClick={handleRefresh}
+                  disabled={manualRefreshing}
                   aria-label="Refresh ledger data"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
                 >
                   <RefreshCw
                     aria-hidden="true"
@@ -845,13 +944,88 @@ export default function OfficerDashboardPage() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  aria-label="Logout"
-                  title="Logout"
+                  aria-label={t.logout}
+                  title={t.logout}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
+            </div>
+
+            {/* Language Selector Dropdown (Positioned between Heading and Simulator Button) */}
+            <div
+              ref={langMenuRef}
+              className="relative md:ml-auto md:shrink-0"
+            >
+              {(() => {
+                const activeLangObj =
+                  DASHBOARD_LANGUAGES.find((l) => l.code === dashboardLang) ??
+                  DASHBOARD_LANGUAGES[0];
+                return (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Select dashboard language"
+                      aria-expanded={langMenuOpen}
+                      aria-haspopup="listbox"
+                      onClick={() => setLangMenuOpen((o) => !o)}
+                      className="inline-flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-100 focus-visible:border-emerald-700 focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/20 md:w-auto"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Globe
+                          className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                          aria-hidden="true"
+                        />
+                        <span>{activeLangObj.label}</span>
+                      </span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-150 ${
+                          langMenuOpen ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {langMenuOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Dashboard language options"
+                        className="liquid-glass absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white/95 p-1.5 shadow-xl md:left-auto md:w-44"
+                      >
+                        {DASHBOARD_LANGUAGES.map((item) => {
+                          const selected = item.code === dashboardLang;
+                          return (
+                            <button
+                              key={item.code}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              onClick={() => {
+                                setDashboardLang(item.code);
+                                setLangMenuOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                                selected
+                                  ? "bg-emerald-50 font-semibold text-emerald-800"
+                                  : "text-slate-700 hover:bg-slate-100/80"
+                              }`}
+                            >
+                              <span>{item.label}</span>
+                              {selected && (
+                                <Check
+                                  className="h-3.5 w-3.5 shrink-0 text-emerald-700"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             {/* Mobile-only Balanced 2-Column Primary Action Bar */}
@@ -869,7 +1043,7 @@ export default function OfficerDashboardPage() {
                   aria-hidden="true"
                 />
                 <span className="truncate">
-                  {botOpen ? "Close Simulator" : "WhatsApp Sim"}
+                  {botOpen ? t.closeSimulator : t.whatsappSimShort}
                 </span>
               </button>
 
@@ -883,7 +1057,7 @@ export default function OfficerDashboardPage() {
                 className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Add Tax</span>
+                <span>{t.addTax}</span>
               </button>
             </div>
 
@@ -901,7 +1075,7 @@ export default function OfficerDashboardPage() {
                   className="h-3.5 w-3.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{botOpen ? "Close Simulator" : "WhatsApp Simulator"}</span>
+                <span>{botOpen ? t.closeSimulator : t.whatsappSim}</span>
               </button>
 
               <button
@@ -914,31 +1088,32 @@ export default function OfficerDashboardPage() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white shadow-2xs transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Add Tax</span>
+                <span>{t.addTax}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRefresh}
+                disabled={manualRefreshing}
                 aria-label="Refresh ledger data"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
               >
                 <RefreshCw
                   aria-hidden="true"
                   className={`h-3.5 w-3.5 shrink-0 text-emerald-700 ${isRefreshing ? "animate-spin" : ""
                     }`}
                 />
-                <span>Refresh</span>
+                <span>{manualRefreshing ? t.refreshing : t.refresh}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleLogout}
-                title="Logout"
+                title={t.logout}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 lg:hidden"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Logout</span>
+                <span>{t.logout}</span>
               </button>
             </div>
           </div>
@@ -951,6 +1126,48 @@ export default function OfficerDashboardPage() {
               : "px-4 sm:px-3.5 lg:px-4"
           }`}
         >
+          {reminderNotice && (
+            <div
+              role="status"
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs shadow-xs ${
+                reminderNotice.isError
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2 font-semibold">
+                <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{reminderNotice.message}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {reminderNotice.phone && !reminderNotice.isError && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (reminderNotice.phone) {
+                        setBotPhone(reminderNotice.phone);
+                      }
+                      setBotOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-emerald-800"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="text-[11px] font-bold">
+                      {t.viewInWhatsapp}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setReminderNotice(null)}
+                  aria-label="Dismiss notification"
+                  className="rounded-lg p-1 text-slate-500 transition hover:bg-white/70 hover:text-slate-800"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
           {/* 4 KPI Cards (Data Analytics tab only) */}
           {activeTab === "analytics" && (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -969,7 +1186,7 @@ export default function OfficerDashboardPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                    Pending / Overdue
+                    {t.kpi.pendingOverdue}
                   </p>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 sm:h-8 sm:w-8">
                     <AlertTriangle
@@ -983,7 +1200,9 @@ export default function OfficerDashboardPage() {
                 </p>
                 <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
                   {summary.pendingCount}{" "}
-                  {summary.pendingCount === 1 ? "unpaid bill" : "unpaid bills"}
+                  {summary.pendingCount === 1
+                    ? t.kpi.unpaidBillSingular
+                    : t.kpi.unpaidBillPlural}
                 </p>
               </button>
 
@@ -997,7 +1216,7 @@ export default function OfficerDashboardPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                    Revenue Collected
+                    {t.kpi.revenueCollected}
                   </p>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 sm:h-8 sm:w-8">
                     <CheckCircle2
@@ -1012,8 +1231,8 @@ export default function OfficerDashboardPage() {
                 <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
                   {summary.paidCount}{" "}
                   {summary.paidCount === 1
-                    ? "settled invoice"
-                    : "settled invoices"}
+                    ? t.kpi.settledInvoiceSingular
+                    : t.kpi.settledInvoicePlural}
                 </p>
               </button>
 
@@ -1024,7 +1243,7 @@ export default function OfficerDashboardPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-emerald-900 sm:text-xs">
-                    WhatsApp Paid
+                    {t.kpi.whatsappPaid}
                   </p>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 sm:h-8 sm:w-8">
                     <MessageCircle
@@ -1037,7 +1256,7 @@ export default function OfficerDashboardPage() {
                   ₹{summary.whatsappCollected.toLocaleString("en-IN")}
                 </p>
                 <p className="mt-1 text-[11px] font-medium text-emerald-800 sm:text-xs">
-                  Citizen self-service sync
+                  {t.kpi.whatsappSync}
                 </p>
               </button>
 
@@ -1054,7 +1273,7 @@ export default function OfficerDashboardPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-slate-600 sm:text-xs">
-                    Total Tax Bills
+                    {t.kpi.totalTaxBills}
                   </p>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700 sm:h-8 sm:w-8">
                     <FileCheck2
@@ -1067,7 +1286,8 @@ export default function OfficerDashboardPage() {
                   {summary.pendingCount + summary.paidCount}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
-                  {summary.paidCount} settled • {summary.pendingCount} due
+                  {summary.paidCount} {t.kpi.settledWord} • {summary.pendingCount}{" "}
+                  {t.kpi.dueWord}
                 </p>
               </button>
             </div>
@@ -1078,6 +1298,7 @@ export default function OfficerDashboardPage() {
             <AnalyticsOverviewTab
               analytics={analyticsQuery.data}
               taxes={rawTaxes}
+              lang={dashboardLang}
               onOpenTaxes={() => {
                 setCategoryFilter("ALL");
                 setStatusFilter("ALL");
@@ -1094,6 +1315,14 @@ export default function OfficerDashboardPage() {
               }}
               onCollect={(id) => collectMutation.mutate(id)}
               collectPending={collectMutation.isPending}
+              onSendReminder={(taxRecordId) =>
+                reminderMutation.mutate({ mode: "single", taxRecordId })
+              }
+              onBroadcastOverdue={() =>
+                reminderMutation.mutate({ mode: "broadcast_overdue" })
+              }
+              reminderPendingId={reminderPendingId}
+              broadcastPending={reminderPendingId === "BROADCAST"}
             />
           )}
 
@@ -1116,7 +1345,7 @@ export default function OfficerDashboardPage() {
                       setPropPage(1);
                       setInvPage(1);
                     }}
-                    placeholder="Search citizen, ward, parcel..."
+                    placeholder={t.taxes.searchPlaceholder}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
@@ -1127,17 +1356,17 @@ export default function OfficerDashboardPage() {
                 >
                   {(() => {
                     const categoryOptions = [
-                      { value: "ALL", label: "All Categories" },
-                      { value: "PROPERTY_TAX", label: "Property Tax" },
-                      { value: "SHOP_RENT_TAX", label: "Shop Rent Tax" },
-                      { value: "WATER_TAX", label: "Water Tax" },
-                      { value: "TRADE_LICENSE", label: "Trade License" },
+                      { value: "ALL", label: t.taxes.allCategories },
+                      { value: "PROPERTY_TAX", label: t.taxes.propertyTax },
+                      { value: "SHOP_RENT_TAX", label: t.taxes.shopRentTax },
+                      { value: "WATER_TAX", label: t.taxes.waterTax },
+                      { value: "TRADE_LICENSE", label: t.taxes.tradeLicense },
                     ];
                     const statusOptions = [
-                      { value: "ALL", label: "All Statuses" },
-                      { value: "PENDING", label: "Pending" },
-                      { value: "OVERDUE", label: "Overdue" },
-                      { value: "PAID", label: "Paid" },
+                      { value: "ALL", label: t.taxes.allStatuses },
+                      { value: "PENDING", label: t.taxes.pending },
+                      { value: "OVERDUE", label: t.taxes.overdue },
+                      { value: "PAID", label: t.taxes.paid },
                     ];
 
                     const currentVal =
@@ -1150,42 +1379,42 @@ export default function OfficerDashboardPage() {
                       {
                         group: "ALL",
                         value: "ALL",
-                        label: "All Categories & Statuses",
+                        label: t.taxes.allCategoriesAndStatuses,
                       },
                       {
                         group: "By Category",
                         value: "CAT:PROPERTY_TAX",
-                        label: "Category: Property Tax",
+                        label: t.taxes.propertyTax,
                       },
                       {
                         group: "By Category",
                         value: "CAT:SHOP_RENT_TAX",
-                        label: "Category: Shop Rent Tax",
+                        label: t.taxes.shopRentTax,
                       },
                       {
                         group: "By Category",
                         value: "CAT:WATER_TAX",
-                        label: "Category: Water Tax",
+                        label: t.taxes.waterTax,
                       },
                       {
                         group: "By Category",
                         value: "CAT:TRADE_LICENSE",
-                        label: "Category: Trade License",
+                        label: t.taxes.tradeLicense,
                       },
                       {
                         group: "By Status",
                         value: "STAT:PENDING",
-                        label: "Status: Pending",
+                        label: t.taxes.pending,
                       },
                       {
                         group: "By Status",
                         value: "STAT:OVERDUE",
-                        label: "Status: Overdue",
+                        label: t.taxes.overdue,
                       },
                       {
                         group: "By Status",
                         value: "STAT:PAID",
-                        label: "Status: Paid",
+                        label: t.taxes.paid,
                       },
                     ];
                     const activeMerged =
@@ -1482,7 +1711,13 @@ export default function OfficerDashboardPage() {
                 </div>
               </div>
 
-              {viewMode === "list" ? (
+              {taxesQuery.isLoading ? (
+                <ResponsiveListTableSkeleton
+                  rows={6}
+                  cols={6}
+                  viewMode={viewMode}
+                />
+              ) : viewMode === "list" ? (
                 <>
                   {/* Mobile Readable Cards (< md) */}
                   <div className="space-y-3 md:hidden">
@@ -1562,6 +1797,25 @@ export default function OfficerDashboardPage() {
                               </button>
                             ) : (
                               <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    reminderMutation.mutate({
+                                      mode: "single",
+                                      taxRecordId: tax.id,
+                                    })
+                                  }
+                                  disabled={reminderPendingId === tax.id}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                >
+                                  <BellRing
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  {reminderPendingId === tax.id
+                                    ? "Sending..."
+                                    : "Remind"}
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingTax(tax)}
@@ -1760,6 +2014,26 @@ export default function OfficerDashboardPage() {
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
+                                      onClick={() =>
+                                        reminderMutation.mutate({
+                                          mode: "single",
+                                          taxRecordId: tax.id,
+                                        })
+                                      }
+                                      disabled={reminderPendingId === tax.id}
+                                      title="Push official reminder to citizen's WhatsApp chat"
+                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                    >
+                                      <BellRing
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      {reminderPendingId === tax.id
+                                        ? "Sending..."
+                                        : "Remind"}
+                                    </button>
+                                    <button
+                                      type="button"
                                       onClick={() => setEditingTax(tax)}
                                       className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
                                     >
@@ -1907,6 +2181,25 @@ export default function OfficerDashboardPage() {
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
+                                onClick={() =>
+                                  reminderMutation.mutate({
+                                    mode: "single",
+                                    taxRecordId: tax.id,
+                                  })
+                                }
+                                disabled={reminderPendingId === tax.id}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                              >
+                                <BellRing
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                {reminderPendingId === tax.id
+                                  ? "Sending..."
+                                  : "Send Reminder"}
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setEditingTax(tax)}
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                               >
@@ -1967,14 +2260,14 @@ export default function OfficerDashboardPage() {
                       setPropPage(1);
                       setInvPage(1);
                     }}
-                    placeholder="Search parcel, ward, owner..."
+                    placeholder={t.properties.searchPlaceholder}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
                   <span className="hidden text-xs font-semibold text-slate-600 sm:inline">
-                    Property &amp; Shop Registry
+                    {t.properties.registryTitle}
                   </span>
                   <div className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
                     <button
@@ -2005,7 +2298,13 @@ export default function OfficerDashboardPage() {
                 </div>
               </div>
 
-              {viewMode === "list" ? (
+              {propertiesQuery.isLoading ? (
+                <ResponsiveListTableSkeleton
+                  rows={6}
+                  cols={5}
+                  viewMode={viewMode}
+                />
+              ) : viewMode === "list" ? (
                 <>
                   <div className="space-y-3 md:hidden">
                     {sortedProps.map(({ srNo, item: prop }) => (
@@ -2261,17 +2560,21 @@ export default function OfficerDashboardPage() {
                       setPropPage(1);
                       setInvPage(1);
                     }}
-                    placeholder="Search INV, RCP, ACK, citizen..."
+                    placeholder={t.invoices.searchPlaceholder}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                 </div>
                 <span className="shrink-0 text-xs font-semibold text-slate-600">
-                  Official Receipts, Invoices &amp; Acknowledgements
+                  {t.invoices.headerTitle}
                 </span>
               </div>
 
-              <div className="space-y-3 md:hidden">
-                {sortedInvoices.map(({ srNo, item: inv }) => (
+              {invoicesQuery.isLoading ? (
+                <ResponsiveListTableSkeleton rows={6} cols={6} viewMode="list" />
+              ) : (
+                <>
+                  <div className="space-y-3 md:hidden">
+                    {sortedInvoices.map(({ srNo, item: inv }) => (
                   <div
                     key={inv.id}
                     className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
@@ -2467,6 +2770,8 @@ export default function OfficerDashboardPage() {
                   </tbody>
                 </table>
               </div>
+                </>
+              )}
 
               {invoicesQuery.data?.pagination && (
                 <Pagination
@@ -2806,8 +3111,11 @@ export default function OfficerDashboardPage() {
       )}
 
       <WhatsAppBotWidget
+        defaultPhone={botPhone}
         open={botOpen}
         onOpenChange={setBotOpen}
+        lang={dashboardLang}
+        onLangChange={setDashboardLang}
         hideFloatingButton
         onPaymentSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ["analytics"] });

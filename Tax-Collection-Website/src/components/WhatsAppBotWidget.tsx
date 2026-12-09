@@ -15,8 +15,17 @@ import {
   Minus,
   Maximize2,
   Printer,
+  Globe,
 } from "lucide-react";
 import InvoiceModal, { InvoiceModalData } from "./InvoiceModal";
+import {
+  BOT_LANGUAGES,
+  BotLang,
+  WHATSAPP_UI_TEXT,
+  decodeAsciiUnicode,
+  localizeLegacyBotText,
+  localizeQuickReplyLabel,
+} from "@/lib/whatsapp-i18n";
 
 interface QuickReply {
   label: string;
@@ -41,6 +50,7 @@ interface ChatMsg {
   createdAt?: string;
   metadata?: {
     quickReplies?: QuickReply[];
+    i18n?: { en: string; hi: string; or: string };
     invoice?: WhatsAppInvoiceSummary;
     invoices?: WhatsAppInvoiceSummary[];
   };
@@ -52,6 +62,8 @@ interface WhatsAppBotWidgetProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideFloatingButton?: boolean;
+  lang?: BotLang;
+  onLangChange?: (lang: BotLang) => void;
 }
 
 const DEFAULT_QUICK_REPLIES: QuickReply[] = [
@@ -71,7 +83,10 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   "[CLOSED]": "bg-slate-200 text-slate-700 border border-slate-300",
 };
 
-function renderFormattedText(text: string) {
+function renderFormattedText(
+  text: string,
+  statusLabels?: Record<string, string>
+) {
   const lines = text.split("\n");
   return lines.map((line, lineIdx) => {
     const parts = line.split(
@@ -91,12 +106,14 @@ function renderFormattedText(text: string) {
             );
           }
           if (STATUS_BADGE_MAP[part]) {
+            const label =
+              statusLabels?.[part] ?? part.slice(1, -1).replace("_", " ");
             return (
               <span
                 key={pIdx}
                 className={`mr-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE_MAP[part]}`}
               >
-                {part.slice(1, -1).replace("_", " ")}
+                {label}
               </span>
             );
           }
@@ -113,6 +130,8 @@ export default function WhatsAppBotWidget({
   open: controlledOpen,
   onOpenChange,
   hideFloatingButton = false,
+  lang: controlledLang,
+  onLangChange,
 }: WhatsAppBotWidgetProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -122,6 +141,17 @@ export default function WhatsAppBotWidget({
     else setInternalOpen(resolved);
   };
   const [phone, setPhone] = useState(defaultPhone);
+  const activePhoneRef = useRef(phone);
+  activePhoneRef.current = phone;
+  const historyAbortRef = useRef<AbortController | null>(null);
+  const prevDefaultPhoneRef = useRef(defaultPhone);
+
+  useEffect(() => {
+    if (defaultPhone && defaultPhone !== prevDefaultPhoneRef.current) {
+      prevDefaultPhoneRef.current = defaultPhone;
+      setPhone(defaultPhone);
+    }
+  }, [defaultPhone]);
   const [customPhoneMode, setCustomPhoneMode] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -130,6 +160,13 @@ export default function WhatsAppBotWidget({
   );
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [internalLang, setInternalLang] = useState<BotLang>("en");
+  const lang = controlledLang ?? internalLang;
+  const setLang = (next: BotLang) => {
+    if (onLangChange) onLangChange(next);
+    else setInternalLang(next);
+  };
+  const ui = WHATSAPP_UI_TEXT[lang];
   const [loadingInv, setLoadingInv] = useState<string | null>(null);
   const [activeInvoice, setActiveInvoice] = useState<InvoiceModalData | null>(
     null
@@ -202,14 +239,18 @@ export default function WhatsAppBotWidget({
 
   const loadHistory = async (targetPhone: string) => {
     if (!targetPhone) return;
+    historyAbortRef.current?.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
     setRefreshing(true);
     try {
       const res = await fetch(
         `/api/whatsapp/chat?phone=${encodeURIComponent(targetPhone)}&_t=${Date.now()}`,
-        { cache: "no-store" }
+        { cache: "no-store", signal: controller.signal }
       );
       if (res.ok) {
         const data = await res.json();
+        if (activePhoneRef.current !== targetPhone) return;
         const msgs: ChatMsg[] = data.messages || [];
         setMessages(msgs);
         const lastBot = [...msgs].reverse().find((m) => m.sender === "BOT");
@@ -219,10 +260,13 @@ export default function WhatsAppBotWidget({
           setQuickReplies(DEFAULT_QUICK_REPLIES);
         }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
       // ignore initial history load error
     } finally {
-      setRefreshing(false);
+      if (historyAbortRef.current === controller) {
+        setRefreshing(false);
+      }
     }
   };
 
@@ -246,6 +290,8 @@ export default function WhatsAppBotWidget({
 
   useEffect(() => {
     if (open && phone) {
+      setMessages([]);
+      setQuickReplies(DEFAULT_QUICK_REPLIES);
       loadHistory(phone);
     }
   }, [open, phone]);
@@ -260,6 +306,7 @@ export default function WhatsAppBotWidget({
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || loading) return;
+    const requestPhone = phone;
 
     setInput("");
     setLoading(true);
@@ -275,18 +322,27 @@ export default function WhatsAppBotWidget({
       const res = await fetch("/api/whatsapp/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, message: trimmed }),
+        body: JSON.stringify({ phone: requestPhone, message: trimmed, lang }),
       });
 
       const data = await res.json().catch(() => ({}));
+      if (activePhoneRef.current !== requestPhone) return;
 
       if (res.ok) {
+        if (
+          data.lang === "en" ||
+          data.lang === "hi" ||
+          data.lang === "or"
+        ) {
+          setLang(data.lang);
+        }
         const botMsg: ChatMsg = {
           id: `bot-${Date.now()}`,
           sender: "BOT",
           text: data.replyText,
           metadata: {
             quickReplies: data.quickReplies,
+            i18n: data.i18n,
             invoice: data.invoice,
             invoices: data.invoices,
           },
@@ -386,7 +442,7 @@ export default function WhatsAppBotWidget({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <h4 className="truncate text-sm font-semibold text-white">
-                        Citizen WhatsApp Simulator
+                        {ui.title}
                       </h4>
                       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[9px] font-semibold text-white ring-1 ring-red-400/50">
                         <Radio className="h-2.5 w-2.5" aria-hidden="true" />
@@ -394,7 +450,7 @@ export default function WhatsAppBotWidget({
                       </span>
                     </div>
                     <p className="truncate text-[11px] text-emerald-100/90">
-                      Pay taxes, view dues &amp; download receipts
+                      {ui.subtitle}
                     </p>
                   </div>
                 </div>
@@ -452,56 +508,89 @@ export default function WhatsAppBotWidget({
                 </div>
               </div>
 
-              {/* Citizen Phone Switcher */}
+              {/* Citizen Phone Switcher + Language Switcher */}
               {sizeMode !== "minimized" && (
-                <div className="mt-2.5 flex min-w-0 items-center gap-1.5">
-                  <label
-                    htmlFor="wa-citizen-select"
-                    className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
-                  >
-                    Citizen:
-                  </label>
-                  {customPhoneMode ? (
-                    <input
-                      id="wa-citizen-select"
-                      type="text"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+9198..."
-                      className="min-w-0 flex-1 rounded-lg bg-emerald-900 px-2.5 py-1.5 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
-                    />
-                  ) : (
-                    <select
-                      id="wa-citizen-select"
-                      value={phone}
-                      onChange={(e) => {
-                        setMessages([]);
-                        setQuickReplies(DEFAULT_QUICK_REPLIES);
-                        setPhone(e.target.value);
-                      }}
-                      className="min-w-0 flex-1 truncate rounded-lg bg-emerald-900 px-2 py-1.5 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                <div className="mt-2.5 space-y-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <label
+                      htmlFor="wa-citizen-select"
+                      className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-emerald-100"
                     >
-                      {citizens.length === 0 ? (
-                        <option value={phone}>{phone}</option>
-                      ) : (
-                        citizens.map((c) => (
-                          <option key={c.id} value={c.phone}>
-                            {c.phone} ({c.name})
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomPhoneMode((v) => !v);
-                      setMessages([]);
-                    }}
-                    className="shrink-0 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
-                  >
-                    {customPhoneMode ? "List" : "Custom"}
-                  </button>
+                      {ui.citizenLabel}
+                    </label>
+                    {customPhoneMode ? (
+                      <input
+                        id="wa-citizen-select"
+                        type="text"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder={ui.customPlaceholder}
+                        className="min-w-0 flex-1 rounded-lg bg-emerald-900 px-2.5 py-1.5 font-mono text-[11px] text-white placeholder-emerald-300 focus:outline-none focus:ring-1 focus:ring-white"
+                      />
+                    ) : (
+                      <select
+                        id="wa-citizen-select"
+                        value={phone}
+                        onChange={(e) => {
+                          setMessages([]);
+                          setQuickReplies(DEFAULT_QUICK_REPLIES);
+                          setPhone(e.target.value);
+                        }}
+                        className="min-w-0 flex-1 truncate rounded-lg bg-emerald-900 px-2 py-1.5 text-[11px] text-white focus:outline-none focus:ring-1 focus:ring-white"
+                      >
+                        {citizens.length === 0 ? (
+                          <option value={phone}>{phone}</option>
+                        ) : (
+                          citizens.map((c) => (
+                            <option key={c.id} value={c.phone}>
+                              {c.phone} ({c.name})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomPhoneMode((v) => !v);
+                        setMessages([]);
+                      }}
+                      className="shrink-0 rounded-md bg-emerald-700 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-50 transition hover:bg-emerald-600"
+                    >
+                      {customPhoneMode ? ui.listBtn : ui.customBtn}
+                    </button>
+                  </div>
+
+                  {/* Language Switcher: English (default) / Hindi / Odia */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-100">
+                      <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {ui.languageLabel}:
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="WhatsApp chat language"
+                      className="inline-flex rounded-lg bg-emerald-900/90 p-0.5"
+                    >
+                      {BOT_LANGUAGES.map((item) => {
+                        const active = lang === item.code;
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            onClick={() => setLang(item.code)}
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                              active
+                                ? "bg-white text-emerald-900 shadow-2xs"
+                                : "text-emerald-100 hover:text-white"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -513,15 +602,34 @@ export default function WhatsAppBotWidget({
                   ref={scrollRef}
                   className="flex-1 space-y-3 overflow-y-auto bg-[#efeae2] p-3.5"
                 >
-                  {messages.length === 0 && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
-                      Tap <strong>Hi / Sync Citizen Dues</strong> to check dues,
-                      pay via <strong>View &amp; Pay</strong>, or view &amp; print{" "}
-                      <strong>Paid Receipts &amp; Invoices</strong>.
+                  {refreshing && messages.length === 0 ? (
+                    <div aria-busy="true" aria-label="Loading chat history" className="space-y-3">
+                      <div className="flex items-start">
+                        <div className="skeleton-shimmer h-16 w-4/5 rounded-2xl rounded-tl-none" />
+                      </div>
+                      <div className="flex items-end justify-end">
+                        <div className="skeleton-shimmer h-9 w-2/5 rounded-2xl rounded-tr-none" />
+                      </div>
+                      <div className="flex items-start">
+                        <div className="skeleton-shimmer h-24 w-5/6 rounded-2xl rounded-tl-none" />
+                      </div>
                     </div>
+                  ) : (
+                    messages.length === 0 && (
+                      <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center text-xs text-slate-600 shadow-xs">
+                        {ui.emptyState}
+                      </div>
+                    )
                   )}
 
-                  {messages.map((m) => (
+                  {messages.map((m) => {
+                    const displayText =
+                      m.sender === "BOT"
+                        ? m.metadata?.i18n?.[lang]
+                          ? decodeAsciiUnicode(m.metadata.i18n[lang])
+                          : localizeLegacyBotText(m.text, lang)
+                        : m.text;
+                    return (
                     <div
                       key={m.id}
                       className={`flex flex-col ${m.sender === "USER" ? "items-end" : "items-start"
@@ -538,18 +646,18 @@ export default function WhatsAppBotWidget({
                         {m.isError && (
                           <div className="mb-1 flex items-center gap-1 font-semibold text-rose-700">
                             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Bot Error
+                            {ui.botError}
                           </div>
                         )}
                         <div className="space-y-0.5">
-                          {renderFormattedText(m.text)}
+                          {renderFormattedText(displayText, ui.statusBadges)}
                         </div>
 
                         {m.metadata?.invoice && (
                           <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px]">
                             <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
                               <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
-                              Invoice, Receipt &amp; ACK Issued
+                              {ui.invoiceIssued}
                             </div>
                             <div className="mt-1 space-y-0.5 font-mono text-slate-800">
                               <div>INV: {m.metadata.invoice.invoiceNumber}</div>
@@ -576,8 +684,8 @@ export default function WhatsAppBotWidget({
                               />
                               <span>
                                 {loadingInv === m.metadata.invoice.invoiceNumber
-                                  ? "Opening Receipt..."
-                                  : "View & Print Official Receipt"}
+                                  ? ui.openingReceipt
+                                  : ui.viewPrintReceipt}
                               </span>
                             </button>
                           </div>
@@ -617,8 +725,8 @@ export default function WhatsAppBotWidget({
                                     />
                                     <span>
                                       {loadingInv === inv.invoiceNumber
-                                        ? "Opening Receipt..."
-                                        : "View & Print Receipt / Invoice"}
+                                        ? ui.openingReceipt
+                                        : ui.viewPrintReceiptAlt}
                                     </span>
                                   </button>
                                 </div>
@@ -627,7 +735,11 @@ export default function WhatsAppBotWidget({
                           )}
 
                         <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
-                          <span>{m.sender === "USER" ? "Citizen" : "Bot"}</span>
+                          <span>
+                            {m.sender === "USER"
+                              ? ui.citizenSender
+                              : ui.botSender}
+                          </span>
                           {m.sender === "USER" && (
                             <CheckCheck
                               className="h-3 w-3 text-sky-600"
@@ -637,12 +749,13 @@ export default function WhatsAppBotWidget({
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
 
                   {loading && (
                     <div className="flex items-start">
                       <div className="rounded-2xl rounded-tl-none bg-white px-3.5 py-2 text-xs text-slate-500 shadow-xs">
-                        Processing...
+                        {ui.typing}
                       </div>
                     </div>
                   )}
@@ -659,7 +772,7 @@ export default function WhatsAppBotWidget({
                         disabled={loading}
                         className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
                       >
-                        {qr.label}
+                        {localizeQuickReplyLabel(qr.value, qr.label, lang)}
                       </button>
                     ))}
                   </div>
@@ -678,7 +791,7 @@ export default function WhatsAppBotWidget({
                     aria-label="WhatsApp message input"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type 'view taxes', 'pay 1', 'history'..."
+                    placeholder={ui.inputPlaceholder}
                     className="min-w-0 flex-1 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                   />
                   <button

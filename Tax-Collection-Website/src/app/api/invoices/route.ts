@@ -26,6 +26,10 @@ export async function GET(req: Request) {
     Math.max(1, parseInt(searchParams.get("limit") || "8", 10) || 8)
   );
   const search = (searchParams.get("search") || "").trim();
+  const cleanedNumeric = search.replace(/[₹,\s]|^rs\.?\s*/gi, "");
+  const parsedAmount = /^\d+(\.\d+)?$/.test(cleanedNumeric)
+    ? Number(cleanedNumeric)
+    : null;
 
   const where: Prisma.InvoiceWhereInput = search
     ? {
@@ -38,6 +42,13 @@ export async function GET(req: Request) {
               citizen: { name: { contains: search, mode: "insensitive" } },
             },
           },
+          ...(parsedAmount !== null && Number.isFinite(parsedAmount)
+            ? [
+                { payment: { amount: parsedAmount } },
+                { payment: { taxRecord: { totalAmount: parsedAmount } } },
+                { payment: { taxRecord: { baseAmount: parsedAmount } } },
+              ]
+            : []),
         ],
       }
     : {};

@@ -66,7 +66,7 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { phone, message } = body;
+    const { phone, message, lang } = body;
 
     if (!phone || !message) {
       return NextResponse.json(
@@ -75,7 +75,13 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await handleWhatsAppMessage(String(phone), String(message));
+    const safeLang =
+      lang === "hi" || lang === "or" || lang === "en" ? lang : "en";
+    const result = await handleWhatsAppMessage(
+      String(phone),
+      String(message),
+      safeLang
+    );
     return NextResponse.json(result, { headers });
   } catch (err) {
     const msg =

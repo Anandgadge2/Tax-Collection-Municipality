@@ -34,6 +34,10 @@ export async function GET(req: Request) {
   const category = searchParams.get("category") || "ALL";
   const statusFilter = searchParams.get("status") || "ALL";
   const search = (searchParams.get("search") || "").trim();
+  const cleanedNumeric = search.replace(/[₹,\s]|^rs\.?\s*/gi, "");
+  const parsedAmount = /^\d+(\.\d+)?$/.test(cleanedNumeric)
+    ? Number(cleanedNumeric)
+    : null;
 
   const where: Prisma.TaxRecordWhereInput = {
     ...(category !== "ALL" ? { category: category as TaxCategory } : {}),
@@ -51,6 +55,13 @@ export async function GET(req: Request) {
               },
             },
             { property: { wardNo: { contains: search, mode: "insensitive" } } },
+            ...(parsedAmount !== null && Number.isFinite(parsedAmount)
+              ? [
+                  { totalAmount: parsedAmount },
+                  { baseAmount: parsedAmount },
+                  { penaltyAmount: parsedAmount },
+                ]
+              : []),
           ],
         }
       : {}),

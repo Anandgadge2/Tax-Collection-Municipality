@@ -71,6 +71,58 @@ async function main() {
     },
   });
 
+  const rajesh = await prisma.citizen.upsert({
+    where: { phone: "+919437011223" },
+    update: {},
+    create: {
+      citizenId: "CIT-2026-9203",
+      name: "Rajesh Patnaik",
+      phone: "+919437011223",
+      email: "rajesh.patnaik@example.com",
+      address: "Plot 19, Saheed Nagar Enclave, Ward-02",
+      wardNo: "Ward-02",
+    },
+  });
+
+  const ananya = await prisma.citizen.upsert({
+    where: { phone: "+919437044556" },
+    update: {},
+    create: {
+      citizenId: "CIT-2026-9304",
+      name: "Ananya Mohanty",
+      phone: "+919437044556",
+      email: "ananya.mohanty@example.com",
+      address: "Shop 22, Station Road Market, Ward-05",
+      wardNo: "Ward-05",
+    },
+  });
+
+  const suresh = await prisma.citizen.upsert({
+    where: { phone: "+919822334455" },
+    update: {},
+    create: {
+      citizenId: "CIT-2026-9405",
+      name: "Suresh Agarwal",
+      phone: "+919822334455",
+      email: "suresh.agarwal@example.com",
+      address: "Shop 03, Civic Center Arcade, Ward-09",
+      wardNo: "Ward-09",
+    },
+  });
+
+  const kavita = await prisma.citizen.upsert({
+    where: { phone: "+919765432109" },
+    update: {},
+    create: {
+      citizenId: "CIT-2026-9506",
+      name: "Kavita Joshi",
+      phone: "+919765432109",
+      email: "kavita.joshi@example.com",
+      address: "Plot 07, Old Town Residency, Ward-01",
+      wardNo: "Ward-01",
+    },
+  });
+
   // 3. Seed Properties & Commercial Shops
   const propAaravHome = await prisma.property.upsert({
     where: { parcelOrShopNo: "WARD07-PLOT-42" },
@@ -111,6 +163,76 @@ async function main() {
       usageType: PropertyUsage.COMMERCIAL_SHOP,
       areaSqFt: 560,
       address: "Shop 8, Heritage Market Arcade",
+    },
+  });
+
+  const propRajeshHome = await prisma.property.upsert({
+    where: { parcelOrShopNo: "WARD02-PLOT-19" },
+    update: {},
+    create: {
+      parcelOrShopNo: "WARD02-PLOT-19",
+      citizenId: rajesh.id,
+      wardNo: "Ward-02",
+      zone: "North Civic Zone",
+      usageType: PropertyUsage.RESIDENTIAL,
+      areaSqFt: 1600,
+      address: "Plot 19, Saheed Nagar Enclave",
+    },
+  });
+
+  const propAnanyaShop = await prisma.property.upsert({
+    where: { parcelOrShopNo: "WARD05-SHOP-22" },
+    update: {},
+    create: {
+      parcelOrShopNo: "WARD05-SHOP-22",
+      citizenId: ananya.id,
+      wardNo: "Ward-05",
+      zone: "Station Commercial Zone",
+      usageType: PropertyUsage.COMMERCIAL_SHOP,
+      areaSqFt: 480,
+      address: "Station Road Municipal Market, Shop #22",
+    },
+  });
+
+  const propAnanyaMixed = await prisma.property.upsert({
+    where: { parcelOrShopNo: "WARD05-PLOT-11" },
+    update: {},
+    create: {
+      parcelOrShopNo: "WARD05-PLOT-11",
+      citizenId: ananya.id,
+      wardNo: "Ward-05",
+      zone: "Station Commercial Zone",
+      usageType: PropertyUsage.MIXED_USE,
+      areaSqFt: 2100,
+      address: "Plot 11, Station Square Extension",
+    },
+  });
+
+  const propSureshShop = await prisma.property.upsert({
+    where: { parcelOrShopNo: "WARD09-SHOP-03" },
+    update: {},
+    create: {
+      parcelOrShopNo: "WARD09-SHOP-03",
+      citizenId: suresh.id,
+      wardNo: "Ward-09",
+      zone: "East Trade Zone",
+      usageType: PropertyUsage.COMMERCIAL_SHOP,
+      areaSqFt: 650,
+      address: "Civic Center Arcade, Shop #03",
+    },
+  });
+
+  const propKavitaHome = await prisma.property.upsert({
+    where: { parcelOrShopNo: "WARD01-PLOT-07" },
+    update: {},
+    create: {
+      parcelOrShopNo: "WARD01-PLOT-07",
+      citizenId: kavita.id,
+      wardNo: "Ward-01",
+      zone: "Heritage Core Zone",
+      usageType: PropertyUsage.RESIDENTIAL,
+      areaSqFt: 1450,
+      address: "Plot 07, Old Town Residency",
     },
   });
 
@@ -186,7 +308,167 @@ async function main() {
       dueDate: new Date("2026-12-20T23:59:59Z"),
       status: TaxStatus.OVERDUE,
     },
+    {
+      citizenId: rajesh.id,
+      propertyId: propRajeshHome.id,
+      assessmentId: "PROP-2026-2101",
+      category: TaxCategory.PROPERTY_TAX,
+      title: "Residential Property Tax (Duplex House)",
+      financialYear: "2026-27",
+      baseAmount: 9500,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 9500,
+      dueDate: new Date("2027-01-20T23:59:59Z"),
+      status: TaxStatus.PENDING,
+    },
+    {
+      citizenId: rajesh.id,
+      propertyId: propRajeshHome.id,
+      assessmentId: "WATR-2026-2102",
+      category: TaxCategory.WATER_TAX,
+      title: "Municipal Water & Drainage Tax (Ward-02)",
+      financialYear: "2026-27",
+      baseAmount: 2500,
+      penaltyAmount: 300,
+      rebateAmount: 0,
+      totalAmount: 2800,
+      dueDate: new Date("2026-11-30T23:59:59Z"),
+      status: TaxStatus.OVERDUE,
+    },
+    {
+      citizenId: ananya.id,
+      propertyId: propAnanyaShop.id,
+      assessmentId: "SHOP-2026-2103",
+      category: TaxCategory.SHOP_RENT_TAX,
+      title: "Station Road Municipal Shop Rent (Shop #22)",
+      financialYear: "2026-27",
+      baseAmount: 13800,
+      penaltyAmount: 800,
+      rebateAmount: 0,
+      totalAmount: 14600,
+      dueDate: new Date("2026-12-05T23:59:59Z"),
+      status: TaxStatus.OVERDUE,
+    },
+    {
+      citizenId: ananya.id,
+      propertyId: propAnanyaShop.id,
+      assessmentId: "TRDE-2026-2104",
+      category: TaxCategory.TRADE_LICENSE,
+      title: "Annual Commercial Trade License (Ward-05)",
+      financialYear: "2026-27",
+      baseAmount: 4200,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 4200,
+      dueDate: new Date("2027-02-10T23:59:59Z"),
+      status: TaxStatus.PENDING,
+    },
+    {
+      citizenId: ananya.id,
+      propertyId: propAnanyaMixed.id,
+      assessmentId: "PROP-2026-2105",
+      category: TaxCategory.PROPERTY_TAX,
+      title: "Mixed-Use Building Property Tax (Ward-05)",
+      financialYear: "2026-27",
+      baseAmount: 16500,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 16500,
+      dueDate: new Date("2026-10-31T23:59:59Z"),
+      status: TaxStatus.PAID,
+    },
+    {
+      citizenId: suresh.id,
+      propertyId: propSureshShop.id,
+      assessmentId: "SHOP-2026-2106",
+      category: TaxCategory.SHOP_RENT_TAX,
+      title: "Civic Center Arcade Shop Rent (Shop #03)",
+      financialYear: "2026-27",
+      baseAmount: 11000,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 11000,
+      dueDate: new Date("2027-01-25T23:59:59Z"),
+      status: TaxStatus.PENDING,
+    },
+    {
+      citizenId: suresh.id,
+      propertyId: propSureshShop.id,
+      assessmentId: "TRDE-2026-2107",
+      category: TaxCategory.TRADE_LICENSE,
+      title: "Wholesale Trade License Renewal (Ward-09)",
+      financialYear: "2026-27",
+      baseAmount: 5000,
+      penaltyAmount: 500,
+      rebateAmount: 0,
+      totalAmount: 5500,
+      dueDate: new Date("2026-11-25T23:59:59Z"),
+      status: TaxStatus.OVERDUE,
+    },
+    {
+      citizenId: suresh.id,
+      propertyId: propSureshShop.id,
+      assessmentId: "WATR-2026-2108",
+      category: TaxCategory.WATER_TAX,
+      title: "Commercial Water Connection Fee (Ward-09)",
+      financialYear: "2026-27",
+      baseAmount: 3200,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 3200,
+      dueDate: new Date("2026-10-20T23:59:59Z"),
+      status: TaxStatus.PAID,
+    },
+    {
+      citizenId: kavita.id,
+      propertyId: propKavitaHome.id,
+      assessmentId: "PROP-2026-2109",
+      category: TaxCategory.PROPERTY_TAX,
+      title: "Residential Property Tax (Plot #07, Ward-01)",
+      financialYear: "2026-27",
+      baseAmount: 7800,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 7800,
+      dueDate: new Date("2027-02-15T23:59:59Z"),
+      status: TaxStatus.PENDING,
+    },
+    {
+      citizenId: kavita.id,
+      propertyId: propKavitaHome.id,
+      assessmentId: "WATR-2026-2110",
+      category: TaxCategory.WATER_TAX,
+      title: "Domestic Water & Sanitation Tax (Ward-01)",
+      financialYear: "2026-27",
+      baseAmount: 1950,
+      penaltyAmount: 0,
+      rebateAmount: 0,
+      totalAmount: 1950,
+      dueDate: new Date("2027-02-28T23:59:59Z"),
+      status: TaxStatus.PENDING,
+    },
   ];
+
+  const citizenLookup = new Map([
+    [aarav.id, aarav],
+    [priya.id, priya],
+    [rajesh.id, rajesh],
+    [ananya.id, ananya],
+    [suresh.id, suresh],
+    [kavita.id, kavita],
+  ]);
+  const propertyLookup = new Map([
+    [propAaravHome.id, propAaravHome],
+    [propAaravShop.id, propAaravShop],
+    [propPriyaShop.id, propPriyaShop],
+    [propRajeshHome.id, propRajeshHome],
+    [propAnanyaShop.id, propAnanyaShop],
+    [propAnanyaMixed.id, propAnanyaMixed],
+    [propSureshShop.id, propSureshShop],
+    [propKavitaHome.id, propKavitaHome],
+  ]);
+  let paidSeq = 1;
 
   for (const item of assessments) {
     const record = await prisma.taxRecord.upsert({
@@ -196,19 +478,34 @@ async function main() {
     });
 
     if (item.status === TaxStatus.PAID) {
+      const seqStr = String(paidSeq).padStart(3, "0");
+      const invSeq = String(10000 + paidSeq);
+      const ackSeq = String(900000 + paidSeq);
+      const rcpSeq = String(700000 + paidSeq);
+      paidSeq += 1;
+
       const existingPayment = await prisma.payment.findUnique({
         where: { taxRecordId: record.id },
       });
 
       if (!existingPayment) {
+
+        const cit = citizenLookup.get(item.citizenId)!;
+        const prop = propertyLookup.get(item.propertyId)!;
+        const channel =
+          item.assessmentId === "PROP-2026-2105"
+            ? PaymentChannel.WHATSAPP
+            : PaymentChannel.OFFICER_COUNTER;
+
         const payment = await prisma.payment.create({
           data: {
-            citizenId: aarav.id,
+            citizenId: item.citizenId,
             taxRecordId: record.id,
-            collectedByOfficerId: adminOfficer.id,
-            amount: 3500,
-            channel: PaymentChannel.OFFICER_COUNTER,
-            transactionRef: "TXN-CTR-20261010-001",
+            collectedByOfficerId:
+              channel === PaymentChannel.OFFICER_COUNTER ? adminOfficer.id : null,
+            amount: item.totalAmount,
+            channel,
+            transactionRef: `TXN-${channel === PaymentChannel.WHATSAPP ? "WA" : "CTR"}-20261010-${seqStr}`,
             status: "SUCCESS",
             paidAt: new Date("2026-10-10T10:30:00Z"),
           },
@@ -217,23 +514,23 @@ async function main() {
         await prisma.invoice.create({
           data: {
             paymentId: payment.id,
-            invoiceNumber: "INV-2026-10001",
-            acknowledgementNumber: "ACK-2026-900001",
-            receiptNumber: "RCP-2026-700001",
+            invoiceNumber: `INV-2026-${invSeq}`,
+            acknowledgementNumber: `ACK-2026-${ackSeq}`,
+            receiptNumber: `RCP-2026-${rcpSeq}`,
             snapshotJson: {
-              citizenName: aarav.name,
-              citizenId: aarav.citizenId,
-              citizenPhone: aarav.phone,
-              parcelOrShopNo: propAaravShop.parcelOrShopNo,
-              wardNo: propAaravShop.wardNo,
+              citizenName: cit.name,
+              citizenId: cit.citizenId,
+              citizenPhone: cit.phone,
+              parcelOrShopNo: prop.parcelOrShopNo,
+              wardNo: prop.wardNo,
               assessmentId: record.assessmentId,
               taxTitle: record.title,
               category: record.category,
               financialYear: record.financialYear,
-              baseAmount: 3500,
-              penaltyAmount: 0,
-              totalAmount: 3500,
-              channel: "OFFICER_COUNTER",
+              baseAmount: item.baseAmount,
+              penaltyAmount: item.penaltyAmount,
+              totalAmount: item.totalAmount,
+              channel,
             },
             issuedAt: new Date("2026-10-10T10:30:00Z"),
           },

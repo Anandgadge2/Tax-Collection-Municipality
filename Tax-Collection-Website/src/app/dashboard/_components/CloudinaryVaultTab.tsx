@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { VaultListSkeleton } from "@/components/Skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   UploadCloud,
@@ -223,7 +224,9 @@ export default function CloudinaryVaultTab() {
             </span>
           </div>
 
-          {docs.length === 0 ? (
+          {vaultQuery.isLoading ? (
+            <VaultListSkeleton />
+          ) : docs.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center text-xs text-slate-600">
               No documents uploaded yet. Upload a file on the left to store it
               in Cloudinary and list it here.
