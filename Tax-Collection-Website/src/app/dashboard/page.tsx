@@ -156,6 +156,7 @@ export default function OfficerDashboardPage() {
   const [editingTax, setEditingTax] = useState<TaxRecordItem | null>(null);
   const [botOpen, setBotOpen] = useState(false);
   const [botPhone, setBotPhone] = useState("+919876543210");
+  const [botRefreshKey, setBotRefreshKey] = useState(0);
   const [reminderPendingId, setReminderPendingId] = useState<string | null>(
     null
   );
@@ -360,6 +361,10 @@ export default function OfficerDashboardPage() {
       };
     },
     onSuccess: (data, vars) => {
+      setBotRefreshKey((k) => k + 1);
+      if (botOpen && data.primaryPhone) {
+        setBotPhone(data.primaryPhone);
+      }
       setReminderNotice({
         message:
           vars.mode === "broadcast_overdue"
@@ -1225,10 +1230,10 @@ export default function OfficerDashboardPage() {
           {reminderNotice && (
             <div
               role="status"
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs shadow-xs ${
+              className={`fixed bottom-5 left-1/2 z-50 flex w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md ${
                 reminderNotice.isError
-                  ? "border-rose-200 bg-rose-50 text-rose-800"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  ? "border-rose-200 bg-rose-50/95 text-rose-800"
+                  : "border-emerald-300 bg-emerald-50/95 text-emerald-950"
               }`}
             >
               <div className="flex min-w-0 items-center gap-2 font-semibold">
@@ -3314,6 +3319,7 @@ export default function OfficerDashboardPage() {
         onOpenChange={setBotOpen}
         lang={dashboardLang}
         onLangChange={setDashboardLang}
+        refreshTrigger={botRefreshKey}
         hideFloatingButton
         onPaymentSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ["analytics"] });

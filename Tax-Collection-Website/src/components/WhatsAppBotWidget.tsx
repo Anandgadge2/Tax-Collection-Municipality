@@ -64,6 +64,7 @@ interface WhatsAppBotWidgetProps {
   hideFloatingButton?: boolean;
   lang?: BotLang;
   onLangChange?: (lang: BotLang) => void;
+  refreshTrigger?: number;
 }
 
 const DEFAULT_QUICK_REPLIES: QuickReply[] = [
@@ -132,6 +133,7 @@ export default function WhatsAppBotWidget({
   hideFloatingButton = false,
   lang: controlledLang,
   onLangChange,
+  refreshTrigger = 0,
 }: WhatsAppBotWidgetProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -295,6 +297,12 @@ export default function WhatsAppBotWidget({
       loadHistory(phone);
     }
   }, [open, phone]);
+
+  useEffect(() => {
+    if (open && phone && refreshTrigger > 0) {
+      loadHistory(phone);
+    }
+  }, [refreshTrigger]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({
