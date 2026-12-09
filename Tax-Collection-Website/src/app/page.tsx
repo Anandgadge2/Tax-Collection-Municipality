@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import LoginThreeBackground from "@/components/LoginThreeBackground";
 import { motion } from "framer-motion";
 import {
   Building2,
@@ -55,15 +56,22 @@ export default function OfficerLoginPage() {
     setError("");
   };
 
+  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
+  };
+
   return (
-    <main className="relative min-h-screen bg-slate-50 text-slate-900">
+    <main className="relative min-h-screen overflow-hidden bg-slate-50/90 text-slate-900">
+      <LoginThreeBackground />
       {/* Subtle Swiss Architectural Grid Accent */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-50/80 via-slate-50 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-0 h-72 bg-gradient-to-b from-emerald-50/70 via-slate-50/40 to-transparent"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+      <div className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         {/* Top Institutional Header */}
         <motion.header
           initial={{ opacity: 0, y: -8 }}
@@ -172,7 +180,14 @@ export default function OfficerLoginPage() {
             transition={{ duration: 0.3, delay: 0.06 }}
             className="lg:col-span-5"
           >
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-lg shadow-slate-200/60 sm:p-8">
+            <div
+              onMouseMove={handleCardMouseMove}
+              className="rounded-2xl border border-white/80 bg-white/85 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-xl transition-shadow duration-200 hover:shadow-2xl hover:shadow-emerald-950/10 sm:p-8"
+              style={{
+                backgroundImage:
+                  "radial-gradient(420px circle at var(--mouse-x, -200px) var(--mouse-y, -200px), rgba(5, 150, 105, 0.06), transparent 60%)",
+              }}
+            >
               <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <Lock className="h-5 w-5" aria-hidden="true" />
