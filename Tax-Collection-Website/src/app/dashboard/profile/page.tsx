@@ -17,9 +17,7 @@ import {
 } from "lucide-react";
 import { OfficerProfile } from "../types";
 
-interface OfficerMeResponse {
-  officer: (OfficerProfile & { isActive?: boolean }) | null;
-}
+type OfficerMeProfile = OfficerProfile & { isActive?: boolean };
 
 const ROLE_DESCRIPTION: Record<string, string> = {
   ADMIN: "Full municipal ledger, ward oversight, officer & vault administration",
@@ -36,10 +34,11 @@ export default function OfficerProfilePage() {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.status === 401) {
         router.push("/");
-        return { officer: null };
+        return null;
       }
       if (!res.ok) throw new Error("Failed to load officer profile");
-      return (await res.json()) as OfficerMeResponse;
+      const data = await res.json();
+      return (data.officer ?? null) as OfficerMeProfile | null;
     },
   });
 
@@ -48,7 +47,15 @@ export default function OfficerProfilePage() {
     router.push("/");
   };
 
-  const officer = meQuery.data?.officer;
+  const rawMe = meQuery.data as
+    | OfficerMeProfile
+    | { officer?: OfficerMeProfile | null }
+    | null
+    | undefined;
+  const officer =
+    rawMe && typeof rawMe === "object" && "officer" in rawMe
+      ? rawMe.officer ?? null
+      : (rawMe as OfficerMeProfile | null | undefined) ?? null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

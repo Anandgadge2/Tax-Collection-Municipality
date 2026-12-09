@@ -187,6 +187,7 @@ Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal
 | `src/app/not-found.tsx` | `NotFound` (Branded 404 page) |
 | `src/app/dashboard/page.tsx` | `OfficerDashboardPage` (Shell, sidebar, top bar, KPI strip, Taxes/Properties/Invoices tabs, Add Tax modal) |
 | `src/app/dashboard/profile/page.tsx` | `OfficerProfilePage` (Officer profile & role permissions) |
+| `src/app/dashboard/collectors/page.tsx` | `TaxCollectorsAdminPage` (Admin-only Tax Collector registration & ward assignment) |
 | `src/app/dashboard/_components/AnalyticsOverviewTab.tsx` | `AnalyticsOverviewTab` (High-contrast analytics & drill-down grid) |
 | `src/app/dashboard/_components/CloudinaryVaultTab.tsx` | `CloudinaryVaultTab` (Media upload & archive vault) |
 | `src/app/dashboard/_components/EditTaxModal.tsx` | `EditTaxModal` (Assessment update modal) |
@@ -195,7 +196,7 @@ Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal
 | `src/components/InvoiceModal.tsx` | `InvoiceModal` (Printable A4 receipt modal) |
 | `src/components/WhatsAppBotWidget.tsx` | `WhatsAppBotWidget` (Draggable/minimisable citizen simulator) |
 | `src/components/Pagination.tsx` | `Pagination` (Reusable list/table pager) |
-| `src/components/Skeleton.tsx` | `Skeleton`, `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton`, `ProfilePageSkeleton`, `VaultListSkeleton` (Smooth shimmer loaders) |
+| `src/components/Skeleton.tsx` | `Skeleton`, `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton`, `ProfilePageSkeleton`, `CollectorsPageSkeleton`, `VaultListSkeleton` (Smooth shimmer loaders) |
 | `src/components/QueryProvider.tsx` | `QueryProvider` (React Query + `MotionConfig`) |
 | `src/components/CivicScene3D.tsx` | `CivicScene3D` (3D ward status scene) |
 | `src/components/FinancialLedgerGrid.tsx` | `FinancialLedgerGrid` (3D animated ledger grid) |
@@ -232,3 +233,7 @@ Any UI change in `src/app/**`, `src/components/**`, `src/app/globals.css`, or `d
 | 2026-12-09 | `src/app/api/whatsapp/reminder/route.ts`, `src/app/dashboard/_components/AnalyticsOverviewTab.tsx`, `src/app/dashboard/page.tsx`, `src/components/WhatsAppBotWidget.tsx` | Added **WhatsApp Overdue Reminder Broadcast**: `Send Reminder` / `Remind` buttons on priority follow-ups & unpaid tax assessments plus `Broadcast Overdue` to push official trilingual (`en`/`hi`/`or`) overdue notices directly into citizens' WhatsApp chats with a `View in WhatsApp` toast action. |
 | 2026-12-09 | `src/lib/dashboard-i18n.ts`, `src/app/dashboard/page.tsx`, `src/app/dashboard/_components/AnalyticsOverviewTab.tsx`, `src/components/WhatsAppBotWidget.tsx` | Added a **Dashboard Language Dropdown** (`English` default, `हिंदी (Hindi)`, `ଓଡ଼ିଆ (Odia)`) positioned between the command center heading and the `WhatsApp Simulator` button, translating the full dashboard (sidebar, header, KPIs, analytics, tabs) and syncing with `WhatsAppBotWidget`. |
 | 2026-12-09 | `src/app/globals.css`, `src/components/Skeleton.tsx`, `src/app/dashboard/page.tsx`, `src/app/dashboard/profile/page.tsx`, `AnalyticsOverviewTab.tsx`, `CloudinaryVaultTab.tsx`, `WhatsAppBotWidget.tsx` | Added responsive smooth shimmer skeleton loaders (`.skeleton-shimmer`) across the dashboard shell, KPI cards, analytics charts/tables, Tax Assessments, Property & Shops, Receipts & Invoices, Officer Profile, Cloudinary Vault, and WhatsApp Simulator chat history. |
+| 2026-12-09 | `src/app/dashboard/collectors/page.tsx`, `src/app/api/officers/route.ts`, `src/app/api/officers/[id]/route.ts`, `src/app/dashboard/page.tsx` | Added Admin-only **Tax Collector Management** page (`/dashboard/collectors`) to register new tax collectors, assign single or multiple wards (`WardMultiSelector`), and edit collector names, ward assignments, and active status, with a `Tax Collectors` sidebar link for `ADMIN` officers. |
+| 2026-12-09 | `src/components/Skeleton.tsx`, `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/profile/page.tsx` | Added `CollectorsPageSkeleton` (3-card summary strip, search toolbar, responsive mobile cards & desktop table) to `/dashboard/collectors` alongside `ProfilePageSkeleton` on `/dashboard/profile`. |
+| 2026-12-09 | `src/app/api/officers/[id]/route.ts`, `src/app/dashboard/collectors/page.tsx` | Added Admin password reset/update in the Edit Tax Collector modal (`PATCH`) and confirmed collector registration deletion (`DELETE` with `Confirm Delete` modal preserving historical payments/invoices). |
+| 2026-12-09 | `src/app/dashboard/types.ts`, `src/app/dashboard/page.tsx` | Surfaced `dueDate` (with sortable `Due & Dates` column and live `Overdue by X days` / `Due in X days` urgency badges), `createdAt` (Issued), `updatedAt` (Last Updated), and `payment.paidAt` (Settled Date) cleanly across Mobile Cards, Desktop Table, and Grid Cards in `Tax Assessments`. |

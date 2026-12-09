@@ -39,6 +39,8 @@ export interface TaxRecordItem {
   rebateAmount: number;
   totalAmount: number;
   dueDate: string;
+  createdAt?: string;
+  updatedAt?: string;
   status: "PENDING" | "OVERDUE" | "PAID";
   citizen: CitizenInfo;
   property: {

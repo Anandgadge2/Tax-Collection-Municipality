@@ -338,6 +338,41 @@ export function ProfilePageSkeleton() {
   );
 }
 
+export function CollectorsPageSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading tax collectors"
+      className="space-y-5"
+    >
+      {/* 3-Card Summary Strip Skeleton */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-4 w-4 rounded" />
+            </div>
+            <Skeleton className="mt-2.5 h-7 w-12" />
+          </div>
+        ))}
+      </div>
+
+      {/* Search Toolbar Skeleton */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <Skeleton className="h-9 flex-1 rounded-lg" />
+        <Skeleton className="hidden h-4 w-20 sm:block" />
+      </div>
+
+      {/* Responsive Mobile Cards & Desktop Table Skeleton */}
+      <ResponsiveListTableSkeleton rows={5} cols={6} viewMode="list" />
+    </div>
+  );
+}
+
 export function VaultListSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading stored documents" className="space-y-2.5">

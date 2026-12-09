@@ -45,6 +45,7 @@ import {
   AlertCircle,
   BellRing,
   Globe,
+  UserCog,
 } from "lucide-react";
 import {
   DASHBOARD_LANGUAGES,
@@ -495,6 +496,61 @@ export default function OfficerDashboardPage() {
     }
   };
 
+  const formatShortDate = (iso?: string | null) => {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const getDueUrgency = (dueDateIso: string, status: string) => {
+    if (status === "PAID") {
+      return {
+        label: "Settled",
+        badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      };
+    }
+    const due = new Date(dueDateIso);
+    if (Number.isNaN(due.getTime())) {
+      return {
+        label: "Scheduled",
+        badgeClass: "border-slate-200 bg-slate-50 text-slate-700",
+      };
+    }
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const dueUtc = Date.UTC(due.getFullYear(), due.getMonth(), due.getDate());
+    const diffDays = Math.round((dueUtc - todayUtc) / 86_400_000);
+
+    if (diffDays < 0) {
+      const abs = Math.abs(diffDays);
+      return {
+        label: `Overdue by ${abs} day${abs === 1 ? "" : "s"}`,
+        badgeClass: "border-rose-200 bg-rose-50 text-rose-800",
+      };
+    }
+    if (diffDays === 0) {
+      return {
+        label: "Due today",
+        badgeClass: "border-amber-300 bg-amber-50 text-amber-900",
+      };
+    }
+    if (diffDays <= 15) {
+      return {
+        label: `Due in ${diffDays} day${diffDays === 1 ? "" : "s"}`,
+        badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
+      };
+    }
+    return {
+      label: `Due in ${diffDays} days`,
+      badgeClass: "border-sky-200 bg-sky-50 text-sky-800",
+    };
+  };
+
   const officer = officerQuery.data;
   const rawTaxes = taxesQuery.data?.taxes ?? [];
   const taxOffset = (taxPage - 1) * 6;
@@ -510,6 +566,8 @@ export default function OfficerDashboardPage() {
         return row.item.citizen.name;
       case "totalAmount":
         return row.item.totalAmount;
+      case "dueDate":
+        return new Date(row.item.dueDate).getTime();
       case "status":
         return row.item.status;
       default:
@@ -711,6 +769,28 @@ export default function OfficerDashboardPage() {
                     </button>
                   );
                 })}
+
+                {officer?.role === "ADMIN" && (
+                  <Link
+                    href="/dashboard/collectors"
+                    title={!isSidebarExpanded ? "Tax Collectors" : undefined}
+                    className={`group relative flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold text-slate-700 transition-all duration-150 hover:bg-emerald-50/60 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      !isSidebarExpanded ? "justify-center px-0" : ""
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <UserCog
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150 group-hover:scale-110 group-hover:text-emerald-700"
+                      />
+                      {isSidebarExpanded && (
+                        <span className="truncate whitespace-nowrap transition-transform duration-150 group-hover:translate-x-0.5">
+                          Tax Collectors
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                )}
               </nav>
             </div>
           </div>
@@ -851,6 +931,22 @@ export default function OfficerDashboardPage() {
                         </button>
                       );
                     })}
+
+                    {officer?.role === "ADMIN" && (
+                      <Link
+                        href="/dashboard/collectors"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold text-slate-700 transition hover:bg-emerald-50/60 hover:text-emerald-900"
+                      >
+                        <span className="flex items-center gap-3">
+                          <UserCog
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0 text-slate-500"
+                          />
+                          <span>Tax Collectors</span>
+                        </span>
+                      </Link>
+                    )}
                   </nav>
                 </div>
               </div>
@@ -1714,7 +1810,7 @@ export default function OfficerDashboardPage() {
               {taxesQuery.isLoading ? (
                 <ResponsiveListTableSkeleton
                   rows={6}
-                  cols={6}
+                  cols={7}
                   viewMode={viewMode}
                 />
               ) : viewMode === "list" ? (
@@ -1724,6 +1820,7 @@ export default function OfficerDashboardPage() {
                     {sortedTaxes.map(({ srNo, item: tax }) => {
                       const isPaid = tax.status === "PAID";
                       const isOverdue = tax.status === "OVERDUE";
+                      const urgency = getDueUrgency(tax.dueDate, tax.status);
                       return (
                         <div
                           key={tax.id}
@@ -1772,6 +1869,39 @@ export default function OfficerDashboardPage() {
                             <div className="mt-0.5 text-[11px] text-slate-600">
                               {tax.property.parcelOrShopNo} (
                               {tax.property.wardNo})
+                            </div>
+                          </div>
+                          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50/90 p-2.5 text-[11px]">
+                            <div>
+                              <span className="block text-[10px] font-medium text-slate-500">
+                                {isPaid && tax.payment?.paidAt
+                                  ? "Settled On"
+                                  : "Payment Due"}
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900">
+                                {isPaid && tax.payment?.paidAt
+                                  ? formatShortDate(tax.payment.paidAt)
+                                  : formatShortDate(tax.dueDate)}
+                              </span>
+                              <span
+                                className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-bold ${urgency.badgeClass}`}
+                              >
+                                {urgency.label}
+                              </span>
+                            </div>
+                            <div className="space-y-0.5 text-right">
+                              <div className="text-[10px] text-slate-500">
+                                Issued:{" "}
+                                <span className="font-mono font-medium text-slate-700">
+                                  {formatShortDate(tax.createdAt)}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                Updated:{" "}
+                                <span className="font-mono font-medium text-slate-700">
+                                  {formatShortDate(tax.updatedAt)}
+                                </span>
+                              </div>
                             </div>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
@@ -1849,7 +1979,7 @@ export default function OfficerDashboardPage() {
 
                   {/* Tablet & Desktop Table (md+) */}
                   <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
-                    <table className="w-full min-w-[780px] text-left text-xs">
+                    <table className="w-full min-w-[920px] text-left text-xs">
                       <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                         <tr>
                           <th className="px-4 py-3">
@@ -1907,6 +2037,19 @@ export default function OfficerDashboardPage() {
                           <th className="px-4 py-3">
                             <button
                               type="button"
+                              onClick={() => handleSort("dueDate")}
+                              className="inline-flex items-center gap-1 font-semibold hover:text-slate-900"
+                            >
+                              Due &amp; Dates
+                              <ArrowUpDown
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </th>
+                          <th className="px-4 py-3">
+                            <button
+                              type="button"
                               onClick={() => handleSort("status")}
                               className="inline-flex items-center gap-1 font-semibold hover:text-slate-900"
                             >
@@ -1926,6 +2069,7 @@ export default function OfficerDashboardPage() {
                         {sortedTaxes.map(({ srNo, item: tax }) => {
                           const isPaid = tax.status === "PAID";
                           const isOverdue = tax.status === "OVERDUE";
+                          const urgency = getDueUrgency(tax.dueDate, tax.status);
                           return (
                             <tr key={tax.id} className="hover:bg-slate-50/80">
                               <td className="px-4 py-3.5 font-mono font-semibold text-slate-700 tabular-nums">
@@ -1967,6 +2111,24 @@ export default function OfficerDashboardPage() {
                                       "en-IN"
                                     )}`
                                     : ""}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5 whitespace-nowrap">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                                    {isPaid && tax.payment?.paidAt
+                                      ? `Paid ${formatShortDate(tax.payment.paidAt)}`
+                                      : `Due ${formatShortDate(tax.dueDate)}`}
+                                  </span>
+                                  <span
+                                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${urgency.badgeClass}`}
+                                  >
+                                    {urgency.label}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                                  Issued {formatShortDate(tax.createdAt)} •
+                                  Updated {formatShortDate(tax.updatedAt)}
                                 </div>
                               </td>
                               <td className="px-4 py-3.5 whitespace-nowrap">
@@ -2072,6 +2234,7 @@ export default function OfficerDashboardPage() {
                   {sortedTaxes.map(({ srNo, item: tax }) => {
                     const isPaid = tax.status === "PAID";
                     const isOverdue = tax.status === "OVERDUE";
+                    const urgency = getDueUrgency(tax.dueDate, tax.status);
 
                     return (
                       <div
@@ -2134,6 +2297,41 @@ export default function OfficerDashboardPage() {
                           <div className="mt-0.5 text-slate-600">
                             {tax.property.address} • {tax.property.usageType} (
                             {tax.property.areaSqFt} sq.ft)
+                          </div>
+                          <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2.5 text-[11px] sm:grid-cols-3">
+                            <div>
+                              <span className="block text-[10px] text-slate-500">
+                                {isPaid && tax.payment?.paidAt
+                                  ? "Settled Date"
+                                  : "Due Date"}
+                              </span>
+                              <span className="font-mono font-semibold text-slate-900">
+                                {isPaid && tax.payment?.paidAt
+                                  ? formatShortDate(tax.payment.paidAt)
+                                  : formatShortDate(tax.dueDate)}
+                              </span>
+                              <span
+                                className={`ml-1.5 inline-block rounded border px-1.5 py-0.5 text-[9px] font-bold ${urgency.badgeClass}`}
+                              >
+                                {urgency.label}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] text-slate-500">
+                                Assessment Issued
+                              </span>
+                              <span className="font-mono font-medium text-slate-800">
+                                {formatShortDate(tax.createdAt)}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] text-slate-500">
+                                Last Updated
+                              </span>
+                              <span className="font-mono font-medium text-slate-800">
+                                {formatShortDate(tax.updatedAt)}
+                              </span>
+                            </div>
                           </div>
                         </div>
 
