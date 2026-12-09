@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { PaymentChannel } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope, isWardAllowed } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { prisma } from "@/lib/prisma";
 import { processTaxPayment } from "@/lib/tax-service";
 
 export async function POST(req: Request) {
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   );
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
+  const officer = await getOfficerWardScope();
   if (!officer) {
     return NextResponse.json(
       { error: "Officer authentication required." },
@@ -29,6 +30,28 @@ export async function POST(req: Request) {
         { error: "taxRecordId is required." },
         { status: 400, headers }
       );
+    }
+
+    if (!officer.isUnrestricted) {
+      const targetTax = await prisma.taxRecord.findUnique({
+        where: { id: String(taxRecordId) },
+        include: { property: { select: { wardNo: true } } },
+      });
+      if (!targetTax) {
+        return NextResponse.json(
+          { error: "Tax assessment not found." },
+          { status: 404, headers }
+        );
+      }
+      if (!isWardAllowed(officer, targetTax.property.wardNo)) {
+        return NextResponse.json(
+          {
+            error:
+              "You can only collect taxes for assessments in your assigned ward(s).",
+          },
+          { status: 403, headers }
+        );
+      }
     }
 
     const result = await processTaxPayment(

@@ -115,7 +115,7 @@ Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal
 
 ### 3.4 Operator / User Profile Page (`src/app/dashboard/profile/page.tsx`)
 - **Pattern**: Dedicated protected route linked from the sidebar user card. Includes sticky back-navigation bar, identity hero card (avatar, name, active status badge, role/ID, jurisdiction, and primary dashboard CTA), and a 2-column details grid (**Account & Jurisdiction** + **Role Permissions & Session Security**).
-- **Current Implementation (`OfficerProfilePage`)**: Backed by `GET /api/auth/me`, displaying `ADMIN` / `TAX_COLLECTOR` / `AUDITOR` permissions and HTTP-only JWT session status.
+- **Current Implementation (`OfficerProfilePage`)**: Backed by `GET /api/auth/me`, displaying `ADMIN` / `TAX_COLLECTOR` permissions and HTTP-only JWT session status.
 
 ### 3.5 Branded 404 Error Page (`src/app/not-found.tsx`)
 - **Pattern**: Centered `max-w-md` card with brand icon, monospace `HTTP 404` status label, clear heading, and safe return link to `/`.
@@ -195,6 +195,7 @@ Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal
 | `src/components/AnalyticsPieChart.tsx` | `AnalyticsPieChart` (Interactive SVG donut chart) |
 | `src/components/InvoiceModal.tsx` | `InvoiceModal` (Printable A4 receipt modal) |
 | `src/components/WhatsAppBotWidget.tsx` | `WhatsAppBotWidget` (Draggable/minimisable citizen simulator) |
+| `src/components/DashboardSidebarShell.tsx` | `DashboardSidebarShell` (Shared collapsible sidebar, mobile drawer, and sticky top bar for `/dashboard/profile` and `/dashboard/collectors`) |
 | `src/components/Pagination.tsx` | `Pagination` (Reusable list/table pager) |
 | `src/components/Skeleton.tsx` | `Skeleton`, `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton`, `ProfilePageSkeleton`, `CollectorsPageSkeleton`, `VaultListSkeleton` (Smooth shimmer loaders) |
 | `src/components/QueryProvider.tsx` | `QueryProvider` (React Query + `MotionConfig`) |
@@ -238,3 +239,7 @@ Any UI change in `src/app/**`, `src/components/**`, `src/app/globals.css`, or `d
 | 2026-12-09 | `src/app/api/officers/[id]/route.ts`, `src/app/dashboard/collectors/page.tsx` | Added Admin password reset/update in the Edit Tax Collector modal (`PATCH`) and confirmed collector registration deletion (`DELETE` with `Confirm Delete` modal preserving historical payments/invoices). |
 | 2026-12-09 | `src/app/dashboard/types.ts`, `src/app/dashboard/page.tsx` | Surfaced `dueDate` (with sortable `Due & Dates` column and live `Overdue by X days` / `Due in X days` urgency badges), `createdAt` (Issued), `updatedAt` (Last Updated), and `payment.paidAt` (Settled Date) cleanly across Mobile Cards, Desktop Table, and Grid Cards in `Tax Assessments`. |
 | 2026-12-09 | `src/app/dashboard/page.tsx`, `src/components/WhatsAppBotWidget.tsx` | Made the `Send Reminder` / `Broadcast Overdue` confirmation banner a viewport-pinned floating toast (`fixed bottom-5`) so it stays visible while scrolled down to Priority Follow-Ups, and added `refreshTrigger` so an open WhatsApp Simulator reloads immediately when a reminder is sent. |
+| 2026-12-09 | `src/lib/ward-scope.ts`, `src/app/api/*`, `src/app/dashboard/page.tsx` | Enforced **Admin vs. Tax Collector Ward Hierarchy**: `ADMIN` sees all wards, while `TAX_COLLECTOR` sees and operates exclusively on data, analytics, properties, invoices, reminders, and counter collections for their assigned ward(s), with a `Ward:` scope pill in the header. |
+| 2026-12-09 | `src/components/DashboardSidebarShell.tsx`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/page.tsx` | Added the shared collapsible + hover-to-expand sidebar and mobile drawer to both `/dashboard/profile` and `/dashboard/collectors`, removed `Back to Dashboard` buttons, and wired `/dashboard?tab=...` navigation. |
+| 2026-12-09 | `src/app/dashboard/page.tsx`, `src/components/DashboardSidebarShell.tsx` | Fixed multi-ward overflow in the desktop sidebar, mobile/tablet drawer profile cards (`min-w-0 flex-1` + `break-words`), and header `Ward:` pill (`truncate`) across mobile, tablet, and laptop viewports. |
+| 2026-12-09 | `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/profile/page.tsx`, `src/app/api/officers/route.ts` | Removed unused `AUDITOR` role fields and dropdown options so the portal cleanly focuses on `ADMIN` and `TAX_COLLECTOR` roles. |

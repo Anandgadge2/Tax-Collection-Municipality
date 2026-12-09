@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 
@@ -12,8 +12,8 @@ export async function GET(req: Request) {
   );
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
-  if (!officer) {
+  const scope = await getOfficerWardScope();
+  if (!scope) {
     return NextResponse.json(
       { error: "Officer authentication required." },
       { status: 401, headers }
@@ -28,17 +28,20 @@ export async function GET(req: Request) {
   );
   const search = (searchParams.get("search") || "").trim();
 
-  const where: Prisma.PropertyWhereInput = search
-    ? {
-        OR: [
-          { parcelOrShopNo: { contains: search, mode: "insensitive" } },
-          { wardNo: { contains: search, mode: "insensitive" } },
-          { address: { contains: search, mode: "insensitive" } },
-          { citizen: { name: { contains: search, mode: "insensitive" } } },
-          { citizen: { phone: { contains: search, mode: "insensitive" } } },
-        ],
-      }
-    : {};
+  const where: Prisma.PropertyWhereInput = {
+    ...(scope.wards ? { wardNo: { in: scope.wards } } : {}),
+    ...(search
+      ? {
+          OR: [
+            { parcelOrShopNo: { contains: search, mode: "insensitive" } },
+            { wardNo: { contains: search, mode: "insensitive" } },
+            { address: { contains: search, mode: "insensitive" } },
+            { citizen: { name: { contains: search, mode: "insensitive" } } },
+            { citizen: { phone: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
 
   const [total, rawProperties] = await Promise.all([
     prisma.property.count({ where }),

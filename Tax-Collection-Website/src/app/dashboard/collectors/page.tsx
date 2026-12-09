@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   UserPlus,
   Users,
   ShieldCheck,
@@ -21,13 +20,15 @@ import {
   Trash2,
 } from "lucide-react";
 import { CollectorsPageSkeleton } from "@/components/Skeleton";
+import DashboardSidebarShell from "@/components/DashboardSidebarShell";
+import { OfficerProfile } from "../types";
 
 interface OfficerItem {
   id: string;
   employeeId: string;
   name: string;
   email: string;
-  role: "ADMIN" | "TAX_COLLECTOR" | "AUDITOR";
+  role: "ADMIN" | "TAX_COLLECTOR";
   wardAssigned: string | null;
   isActive: boolean;
   createdAt: string;
@@ -157,7 +158,7 @@ export default function TaxCollectorsAdminPage() {
     employeeId: "",
     email: "",
     password: "",
-    role: "TAX_COLLECTOR" as "TAX_COLLECTOR" | "AUDITOR",
+    role: "TAX_COLLECTOR" as const,
     wards: ["Ward-01"] as string[],
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -362,26 +363,13 @@ export default function TaxCollectorsAdminPage() {
   const activeCount = officers.filter((o) => o.isActive).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Sticky Top Bar */}
-      <header className="liquid-glass sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3.5 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to Dashboard</span>
-            </Link>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-                Tax Collector Management
-              </h1>
-            </div>
-          </div>
-
-          {isAdmin && (
+    <>
+      <DashboardSidebarShell
+        officer={currentOfficer as OfficerProfile | null | undefined}
+        activeRoute="collectors"
+        headerTitle="Tax Collector Management"
+        headerRight={
+          isAdmin ? (
             <button
               type="button"
               onClick={() => {
@@ -393,11 +381,9 @@ export default function TaxCollectorsAdminPage() {
               <UserPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Register Tax Collector</span>
             </button>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+          ) : undefined
+        }
+      >
         {meQuery.isLoading || officersQuery.isLoading ? (
           <CollectorsPageSkeleton />
         ) : currentOfficer && !isAdmin ? (
@@ -715,7 +701,7 @@ export default function TaxCollectorsAdminPage() {
               </>
           </>
         )}
-      </main>
+      </DashboardSidebarShell>
 
       {/* Register New Tax Collector Modal */}
       {showCreateModal && (
@@ -828,19 +814,9 @@ export default function TaxCollectorsAdminPage() {
                   <label className="mb-1 block font-semibold text-slate-700">
                     Portal Role
                   </label>
-                  <select
-                    value={createForm.role}
-                    onChange={(e) =>
-                      setCreateForm((p) => ({
-                        ...p,
-                        role: e.target.value as "TAX_COLLECTOR" | "AUDITOR",
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-                  >
-                    <option value="TAX_COLLECTOR">TAX_COLLECTOR</option>
-                    <option value="AUDITOR">AUDITOR</option>
-                  </select>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono font-semibold text-slate-700">
+                    TAX_COLLECTOR
+                  </div>
                 </div>
               </div>
 
@@ -1105,6 +1081,6 @@ export default function TaxCollectorsAdminPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

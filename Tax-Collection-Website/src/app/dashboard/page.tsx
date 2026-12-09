@@ -93,6 +93,19 @@ export default function OfficerDashboardPage() {
   }>({ field: "srNo", dir: "asc" });
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("analytics");
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (
+      param === "analytics" ||
+      param === "taxes" ||
+      param === "properties" ||
+      param === "invoices" ||
+      param === "storage"
+    ) {
+      setActiveTab(param);
+    }
+  }, []);
   const [dashboardLang, setDashboardLang] = useState<DashboardLang>("en");
   const t = DASHBOARD_TEXT[dashboardLang];
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -808,18 +821,18 @@ export default function OfficerDashboardPage() {
                 title="View Officer Profile"
                 className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs transition hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
                     {officer?.name?.charAt(0) || "O"}
                   </div>
-                  <div className="min-w-0">
-                    <div className="truncate whitespace-nowrap font-semibold text-slate-900 group-hover:text-emerald-900">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-slate-900 group-hover:text-emerald-900">
                       {officer?.name}
                     </div>
-                    <div className="truncate whitespace-nowrap font-mono text-[10px] text-slate-600">
+                    <div className="truncate font-mono text-[10px] text-slate-600">
                       {officer?.employeeId} • {officer?.role}
                     </div>
-                    <div className="whitespace-nowrap text-[10px] font-semibold text-emerald-800">
+                    <div className="mt-0.5 break-words text-[10px] font-semibold leading-snug text-emerald-800">
                       {t.ward}: {officer?.wardAssigned || "ALL"}
                     </div>
                   </div>
@@ -962,18 +975,18 @@ export default function OfficerDashboardPage() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="group flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs transition hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
                       {officer?.name?.charAt(0) || "O"}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold text-slate-900 group-hover:text-emerald-900">
                         {officer?.name}
                       </div>
                       <div className="truncate font-mono text-[10px] text-slate-600">
                         {officer?.employeeId} • {officer?.role}
                       </div>
-                      <div className="text-[10px] font-semibold text-emerald-800">
+                      <div className="mt-0.5 break-words text-[10px] font-semibold leading-snug text-emerald-800">
                         {t.ward}: {officer?.wardAssigned || "ALL"}
                       </div>
                     </div>
@@ -1021,9 +1034,25 @@ export default function OfficerDashboardPage() {
                   <Menu className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <div className="min-w-0">
-                  <h1 className="text-[15px] font-bold leading-snug tracking-tight text-slate-900 sm:text-lg">
-                    {t.headerTitle}
-                  </h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-[15px] font-bold leading-snug tracking-tight text-slate-900 sm:text-lg">
+                      {t.headerTitle}
+                    </h1>
+                    {officer &&
+                      officer.role !== "ADMIN" &&
+                      officer.wardAssigned &&
+                      officer.wardAssigned !== "ALL" && (
+                        <span
+                          title={`${t.ward}: ${officer.wardAssigned}`}
+                          className="inline-flex max-w-[220px] items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-blue-800 sm:max-w-xs lg:max-w-sm"
+                        >
+                          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {t.ward}: {officer.wardAssigned}
+                          </span>
+                        </span>
+                      )}
+                  </div>
                 </div>
               </div>
 

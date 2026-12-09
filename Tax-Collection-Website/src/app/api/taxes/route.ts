@@ -5,7 +5,7 @@ import {
   TaxCategory,
   TaxStatus,
 } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope, isWardAllowed } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/whatsapp-bot";
@@ -17,8 +17,8 @@ export async function GET(req: Request) {
   });
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
-  if (!officer) {
+  const scope = await getOfficerWardScope();
+  if (!scope) {
     return NextResponse.json(
       { error: "Officer authentication required." },
       { status: 401, headers }
@@ -39,7 +39,12 @@ export async function GET(req: Request) {
     ? Number(cleanedNumeric)
     : null;
 
+  const wardScopeWhere: Prisma.TaxRecordWhereInput = scope.wards
+    ? { property: { wardNo: { in: scope.wards } } }
+    : {};
+
   const where: Prisma.TaxRecordWhereInput = {
+    ...wardScopeWhere,
     ...(category !== "ALL" ? { category: category as TaxCategory } : {}),
     ...(statusFilter !== "ALL" ? { status: statusFilter as TaxStatus } : {}),
     ...(search
@@ -88,6 +93,7 @@ export async function GET(req: Request) {
       },
     }),
     prisma.taxRecord.findMany({
+      where: wardScopeWhere,
       select: {
         status: true,
         totalAmount: true,
@@ -150,7 +156,7 @@ export async function POST(req: Request) {
   });
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
+  const officer = await getOfficerWardScope();
   if (!officer) {
     return NextResponse.json(
       { error: "Officer authentication required." },
@@ -177,6 +183,15 @@ export async function POST(req: Request) {
       dueDate,
       status = "PENDING",
     } = body;
+
+    if (wardNo && !isWardAllowed(officer, String(wardNo))) {
+      return NextResponse.json(
+        {
+          error: `You are only authorized to create assessments in your assigned ward(s): ${officer.wards?.join(", ") || "None"}.`,
+        },
+        { status: 403, headers }
+      );
+    }
 
     if (
       !citizenName ||

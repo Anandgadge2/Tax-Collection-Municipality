@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { ProfilePageSkeleton } from "@/components/Skeleton";
+import DashboardSidebarShell from "@/components/DashboardSidebarShell";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft,
   BadgeCheck,
   Building2,
   KeyRound,
@@ -22,7 +22,6 @@ type OfficerMeProfile = OfficerProfile & { isActive?: boolean };
 const ROLE_DESCRIPTION: Record<string, string> = {
   ADMIN: "Full municipal ledger, ward oversight, officer & vault administration",
   TAX_COLLECTOR: "Counter tax collection, assessment updates & receipt issuance",
-  AUDITOR: "Read-only municipal ledger, receipts & audit trail inspection",
 };
 
 export default function OfficerProfilePage() {
@@ -58,36 +57,22 @@ export default function OfficerProfilePage() {
       : (rawMe as OfficerMeProfile | null | undefined) ?? null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Sticky Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to Dashboard</span>
-            </Link>
-            <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-              Municipality Officer Profile
-            </h1>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {meQuery.isLoading ? (
+    <DashboardSidebarShell
+      officer={officer}
+      activeRoute="profile"
+      headerTitle="Municipality Officer Profile"
+      headerRight={
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+        >
+          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Sign Out</span>
+        </button>
+      }
+    >
+      {meQuery.isLoading ? (
           <ProfilePageSkeleton />
         ) : !officer ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
@@ -235,7 +220,6 @@ export default function OfficerProfilePage() {
             </div>
           </>
         )}
-      </main>
-    </div>
+    </DashboardSidebarShell>
   );
 }

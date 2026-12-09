@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma, TaxStatus } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import {
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   );
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
+  const officer = await getOfficerWardScope();
   if (!officer) {
     return NextResponse.json(
       { error: "Officer authentication required." },
@@ -49,11 +49,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const wardScope = officer.wards
+      ? { property: { wardNo: { in: officer.wards } } }
+      : {};
+
     const records = await prisma.taxRecord.findMany({
       where:
         mode === "broadcast_overdue"
-          ? { status: TaxStatus.OVERDUE }
-          : { id: taxRecordId, status: { not: TaxStatus.PAID } },
+          ? { ...wardScope, status: TaxStatus.OVERDUE }
+          : { ...wardScope, id: taxRecordId, status: { not: TaxStatus.PAID } },
       include: {
         citizen: true,
         property: true,

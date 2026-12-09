@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 
@@ -11,8 +11,8 @@ export async function GET(req: Request) {
   });
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
-  if (!officer) {
+  const scope = await getOfficerWardScope();
+  if (!scope) {
     return NextResponse.json(
       { error: "Officer authentication required." },
       { status: 401, headers }
@@ -31,27 +31,41 @@ export async function GET(req: Request) {
     ? Number(cleanedNumeric)
     : null;
 
-  const where: Prisma.InvoiceWhereInput = search
-    ? {
-        OR: [
-          { invoiceNumber: { contains: search, mode: "insensitive" } },
-          { acknowledgementNumber: { contains: search, mode: "insensitive" } },
-          { receiptNumber: { contains: search, mode: "insensitive" } },
-          {
-            payment: {
-              citizen: { name: { contains: search, mode: "insensitive" } },
-            },
+  const where: Prisma.InvoiceWhereInput = {
+    ...(scope.wards
+      ? {
+          payment: {
+            taxRecord: { property: { wardNo: { in: scope.wards } } },
           },
-          ...(parsedAmount !== null && Number.isFinite(parsedAmount)
-            ? [
-                { payment: { amount: parsedAmount } },
-                { payment: { taxRecord: { totalAmount: parsedAmount } } },
-                { payment: { taxRecord: { baseAmount: parsedAmount } } },
-              ]
-            : []),
-        ],
-      }
-    : {};
+        }
+      : {}),
+    ...(search
+      ? {
+          OR: [
+            { invoiceNumber: { contains: search, mode: "insensitive" } },
+            {
+              acknowledgementNumber: {
+                contains: search,
+                mode: "insensitive",
+              },
+            },
+            { receiptNumber: { contains: search, mode: "insensitive" } },
+            {
+              payment: {
+                citizen: { name: { contains: search, mode: "insensitive" } },
+              },
+            },
+            ...(parsedAmount !== null && Number.isFinite(parsedAmount)
+              ? [
+                  { payment: { amount: parsedAmount } },
+                  { payment: { taxRecord: { totalAmount: parsedAmount } } },
+                  { payment: { taxRecord: { baseAmount: parsedAmount } } },
+                ]
+              : []),
+          ],
+        }
+      : {}),
+  };
 
   const [total, rawInvoices] = await Promise.all([
     prisma.invoice.count({ where }),

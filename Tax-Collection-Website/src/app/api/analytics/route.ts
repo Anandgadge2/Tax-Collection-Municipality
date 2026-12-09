@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 
@@ -11,17 +11,20 @@ export async function GET(req: Request) {
   );
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
-  if (!officer) {
+  const scope = await getOfficerWardScope();
+  if (!scope) {
     return NextResponse.json(
       { error: "Officer authentication required." },
       { status: 401, headers }
     );
   }
 
+  const wardFilter = scope.wards ? { wardNo: { in: scope.wards } } : {};
+
   const [taxes, properties, payments, openEnquiriesCount, activeSessionsCount] =
     await Promise.all([
       prisma.taxRecord.findMany({
+        where: scope.wards ? { property: wardFilter } : undefined,
         include: {
           citizen: true,
           property: true,
@@ -29,9 +32,13 @@ export async function GET(req: Request) {
         },
       }),
       prisma.property.findMany({
+        where: scope.wards ? wardFilter : undefined,
         select: { id: true, wardNo: true, usageType: true },
       }),
       prisma.payment.findMany({
+        where: scope.wards
+          ? { taxRecord: { property: wardFilter } }
+          : undefined,
         select: { amount: true, channel: true, paidAt: true },
       }),
       prisma.citizenEnquiry.count({

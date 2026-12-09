@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { TaxStatus } from "@prisma/client";
-import { getSessionOfficer } from "@/lib/auth";
+import { getOfficerWardScope, isWardAllowed } from "@/lib/ward-scope";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +14,7 @@ export async function PATCH(
   });
   if (blockedResponse) return blockedResponse;
 
-  const officer = await getSessionOfficer();
+  const officer = await getOfficerWardScope();
   if (!officer) {
     return NextResponse.json(
       { error: "Officer authentication required." },
@@ -28,12 +28,20 @@ export async function PATCH(
 
     const existing = await prisma.taxRecord.findUnique({
       where: { id },
+      include: { property: { select: { wardNo: true } } },
     });
 
     if (!existing) {
       return NextResponse.json(
         { error: "Tax assessment not found." },
         { status: 404, headers }
+      );
+    }
+
+    if (!isWardAllowed(officer, existing.property.wardNo)) {
+      return NextResponse.json(
+        { error: "You are not authorized to modify assessments outside your assigned ward(s)." },
+        { status: 403, headers }
       );
     }
 

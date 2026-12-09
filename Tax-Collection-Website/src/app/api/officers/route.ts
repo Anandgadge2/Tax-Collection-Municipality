@@ -164,9 +164,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const role = Object.values(OfficerRole).includes(roleRaw as OfficerRole)
-      ? (roleRaw as OfficerRole)
-      : OfficerRole.TAX_COLLECTOR;
+    const role =
+      roleRaw === OfficerRole.ADMIN
+        ? OfficerRole.ADMIN
+        : OfficerRole.TAX_COLLECTOR;
 
     const passwordHash = await bcrypt.hash(password, 10);
 
