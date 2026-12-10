@@ -2,11 +2,136 @@
 
 import React from "react";
 
+type WindowStyle = "grid" | "horizontal" | "vertical";
+
+interface ForegroundBuilding {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  roof?: "flat" | "stepped" | "gable" | "slant-left" | "slant-right";
+  spireHeight?: number;
+  windowStyle: WindowStyle;
+  cols?: number;
+  rows?: number;
+  tone: "emerald" | "mint" | "teal";
+}
+
+const HORIZON_Y = 340;
+
 /**
- * Architectural municipal skyline backdrop with tight building spacing,
- * styled in the CivicTax emerald & slate light palette.
- * Anchored to the 3D tile horizon so the 3D tiles begin directly from
- * the ground surface of the buildings across all viewport sizes.
+ * Foreground buildings distributed symmetrically so mobile (center crop),
+ * tablet, and desktop/laptop (full width) all frame a balanced skyline.
+ */
+const FOREGROUND_BUILDINGS: ForegroundBuilding[] = [
+  // Left wing (visible on tablet & laptop)
+  { id: "l1", x: 18, y: 230, w: 54, h: 110, windowStyle: "horizontal", rows: 8, tone: "mint" },
+  { id: "l2", x: 78, y: 248, w: 72, h: 92, roof: "gable", windowStyle: "grid", cols: 6, rows: 6, tone: "emerald" },
+  { id: "l3", x: 156, y: 120, w: 56, h: 220, roof: "stepped", spireHeight: 28, windowStyle: "grid", cols: 4, rows: 13, tone: "teal" },
+  { id: "l4", x: 220, y: 185, w: 68, h: 155, windowStyle: "grid", cols: 5, rows: 10, tone: "emerald" },
+  { id: "l5", x: 294, y: 232, w: 48, h: 108, roof: "slant-right", windowStyle: "grid", cols: 3, rows: 6, tone: "mint" },
+  { id: "l6", x: 348, y: 196, w: 56, h: 144, windowStyle: "grid", cols: 4, rows: 10, tone: "teal" },
+
+  // Center cluster (always visible on mobile, tablet & laptop)
+  { id: "c1", x: 412, y: 228, w: 48, h: 112, windowStyle: "grid", cols: 3, rows: 7, tone: "mint" },
+  { id: "c2", x: 468, y: 156, w: 68, h: 184, roof: "stepped", spireHeight: 20, windowStyle: "grid", cols: 5, rows: 11, tone: "teal" },
+  { id: "c3", x: 542, y: 224, w: 58, h: 116, windowStyle: "horizontal", rows: 8, tone: "emerald" },
+  { id: "c4", x: 608, y: 184, w: 74, h: 156, windowStyle: "grid", cols: 5, rows: 9, tone: "teal" },
+  { id: "c5", x: 690, y: 236, w: 54, h: 104, roof: "slant-right", windowStyle: "vertical", cols: 4, tone: "mint" },
+  { id: "c6", x: 752, y: 118, w: 60, h: 222, roof: "stepped", spireHeight: 30, windowStyle: "grid", cols: 4, rows: 13, tone: "teal" },
+  { id: "c7", x: 820, y: 228, w: 54, h: 112, roof: "slant-left", windowStyle: "grid", cols: 4, rows: 7, tone: "emerald" },
+  { id: "c8", x: 882, y: 244, w: 46, h: 96, windowStyle: "grid", cols: 3, rows: 6, tone: "mint" },
+  { id: "c9", x: 936, y: 194, w: 54, h: 146, windowStyle: "grid", cols: 4, rows: 10, tone: "teal" },
+
+  // Right wing (visible on tablet & laptop)
+  { id: "r1", x: 998, y: 246, w: 72, h: 94, roof: "gable", windowStyle: "grid", cols: 6, rows: 6, tone: "emerald" },
+  { id: "r2", x: 1078, y: 214, w: 66, h: 126, windowStyle: "grid", cols: 5, rows: 8, tone: "mint" },
+  { id: "r3", x: 1152, y: 154, w: 70, h: 186, roof: "stepped", spireHeight: 22, windowStyle: "grid", cols: 5, rows: 11, tone: "teal" },
+  { id: "r4", x: 1230, y: 210, w: 58, h: 130, windowStyle: "horizontal", rows: 9, tone: "emerald" },
+  { id: "r5", x: 1296, y: 176, w: 64, h: 164, roof: "stepped", windowStyle: "grid", cols: 5, rows: 10, tone: "mint" },
+  { id: "r6", x: 1368, y: 222, w: 56, h: 118, windowStyle: "vertical", cols: 4, tone: "teal" },
+];
+
+const FILL_BY_TONE: Record<ForegroundBuilding["tone"], string> = {
+  emerald: "url(#sky-fg-emerald)",
+  mint: "url(#sky-fg-mint)",
+  teal: "url(#sky-fg-teal)",
+};
+
+function renderWindows(b: ForegroundBuilding) {
+  const padX = 7;
+  const topOffset = b.roof === "slant-left" || b.roof === "slant-right" ? 18 : 10;
+  const usableW = b.w - padX * 2;
+  const usableH = b.h - topOffset - 8;
+
+  if (b.windowStyle === "horizontal") {
+    const rows = b.rows ?? 8;
+    const step = usableH / rows;
+    const bandH = Math.max(3, step * 0.48);
+    return Array.from({ length: rows }, (_, r) => (
+      <rect
+        key={`${b.id}-h-${r}`}
+        x={b.x + padX}
+        y={b.y + topOffset + r * step}
+        width={usableW}
+        height={bandH}
+        rx="0.8"
+        fill="#ffffff"
+        fillOpacity="0.82"
+      />
+    ));
+  }
+
+  if (b.windowStyle === "vertical") {
+    const cols = b.cols ?? 4;
+    const step = usableW / cols;
+    const slitW = Math.max(3, step * 0.44);
+    return Array.from({ length: cols }, (_, c) => (
+      <rect
+        key={`${b.id}-v-${c}`}
+        x={b.x + padX + c * step + (step - slitW) / 2}
+        y={b.y + topOffset}
+        width={slitW}
+        height={usableH}
+        rx="0.8"
+        fill="#ffffff"
+        fillOpacity="0.8"
+      />
+    ));
+  }
+
+  const cols = b.cols ?? 4;
+  const rows = b.rows ?? 8;
+  const cellW = usableW / cols;
+  const cellH = usableH / rows;
+  const winW = Math.max(3, cellW * 0.56);
+  const winH = Math.max(4, cellH * 0.54);
+
+  const rects: React.ReactNode[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      rects.push(
+        <rect
+          key={`${b.id}-g-${r}-${c}`}
+          x={b.x + padX + c * cellW + (cellW - winW) / 2}
+          y={b.y + topOffset + r * cellH + (cellH - winH) / 2}
+          width={winW}
+          height={winH}
+          rx="0.8"
+          fill="#ffffff"
+          fillOpacity="0.84"
+        />
+      );
+    }
+  }
+  return rects;
+}
+
+/**
+ * Architectural municipal skyline backdrop with crisp windowed towers,
+ * styled in the CivicTax emerald & slate light palette and aligned cleanly
+ * above the 3D ledger tile horizon across mobile, tablet, and desktop.
  */
 export default function SkylineBackdrop() {
   return (
@@ -14,10 +139,9 @@ export default function SkylineBackdrop() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[25.5vh] min-h-[135px] overflow-hidden select-none sm:h-[25.5vh] lg:h-[25.5vh]"
     >
-      {/* Subtle sky-to-horizon atmospheric wash */}
+      {/* Soft sky-to-horizon wash */}
       <div className="absolute inset-0 bg-gradient-to-b from-slate-50/90 via-emerald-50/35 to-transparent" />
 
-      {/* Architectural Skyline SVG anchored flush to the bottom horizon (y=340) */}
       <svg
         viewBox="0 0 1440 340"
         preserveAspectRatio="xMidYMax slice"
@@ -25,162 +149,124 @@ export default function SkylineBackdrop() {
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
+          <radialGradient id="sky-sun" cx="50%" cy="46%" r="32%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="60%" stopColor="#ecfdf5" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#ecfdf5" stopOpacity="0" />
+          </radialGradient>
+
           <linearGradient id="sky-far" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#cbd5e1" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#bbf7d0" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#d1fae5" stopOpacity="0.22" />
           </linearGradient>
 
-          <linearGradient id="sky-mid" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6ee7b7" stopOpacity="0.38" />
-            <stop offset="70%" stopColor="#a7f3d0" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#d1fae5" stopOpacity="0.32" />
+          <linearGradient id="sky-fg-emerald" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#059669" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#34d399" stopOpacity="0.24" />
           </linearGradient>
 
-          <linearGradient id="sky-front" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#059669" stopOpacity="0.32" />
-            <stop offset="65%" stopColor="#10b981" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#6ee7b7" stopOpacity="0.26" />
+          <linearGradient id="sky-fg-mint" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#6ee7b7" stopOpacity="0.22" />
           </linearGradient>
 
-          <linearGradient id="sky-civic" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#047857" stopOpacity="0.38" />
-            <stop offset="70%" stopColor="#10b981" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#6ee7b7" stopOpacity="0.28" />
+          <linearGradient id="sky-fg-teal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#047857" stopOpacity="0.36" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.25" />
           </linearGradient>
-
-          <pattern
-            id="win-grid"
-            width="10"
-            height="14"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect
-              x="2"
-              y="3"
-              width="3"
-              height="6"
-              rx="0.5"
-              fill="#ffffff"
-              fillOpacity="0.48"
-            />
-            <rect
-              x="7"
-              y="3"
-              width="2"
-              height="6"
-              rx="0.5"
-              fill="#ffffff"
-              fillOpacity="0.26"
-            />
-          </pattern>
         </defs>
 
-        {/* Layer 1: Continuous far atmospheric skyline (tight spacing, grounded at y=340) */}
+        {/* Subtle atmospheric sun glow behind central skyline */}
+        <circle cx="720" cy="145" r="220" fill="url(#sky-sun)" />
+
+        {/* Layer 1: Soft far skyline silhouettes */}
         <g fill="url(#sky-far)">
-          <rect x="0" y="175" width="58" height="165" />
-          <rect x="52" y="145" width="52" height="195" />
-          <rect x="98" y="185" width="60" height="155" />
-          <rect x="152" y="128" width="56" height="212" />
-          <rect x="202" y="164" width="66" height="176" />
-          <rect x="262" y="136" width="54" height="204" />
-          <rect x="310" y="172" width="62" height="168" />
-          <rect x="366" y="148" width="56" height="192" />
-          <rect x="416" y="180" width="64" height="160" />
-          <rect x="474" y="138" width="58" height="202" />
-          <rect x="526" y="168" width="60" height="172" />
-          <rect x="580" y="122" width="64" height="218" />
-          <rect x="638" y="160" width="68" height="180" />
-          <rect x="700" y="134" width="56" height="206" />
-          <rect x="750" y="170" width="62" height="170" />
-          <rect x="806" y="128" width="58" height="212" />
-          <rect x="858" y="162" width="64" height="178" />
-          <rect x="916" y="138" width="56" height="202" />
-          <rect x="966" y="168" width="60" height="172" />
-          <rect x="1020" y="130" width="58" height="210" />
-          <rect x="1072" y="166" width="64" height="174" />
-          <rect x="1130" y="140" width="56" height="200" />
-          <rect x="1180" y="172" width="62" height="168" />
-          <rect x="1236" y="136" width="58" height="204" />
-          <rect x="1288" y="164" width="64" height="176" />
-          <rect x="1346" y="148" width="94" height="192" />
+          <rect x="44" y="92" width="110" height="248" />
+          <polygon points="40,185 78,158 116,185 116,340 40,340" />
+          <rect x="196" y="38" width="94" height="302" />
+          <rect x="218" y="16" width="50" height="22" />
+          <rect x="318" y="132" width="136" height="208" />
+          <rect x="488" y="102" width="142" height="238" />
+          <line x1="559" y1="62" x2="559" y2="102" stroke="#94a3b8" strokeOpacity="0.32" strokeWidth="2.5" />
+          <polygon points="698,64 764,96 764,340 698,340" />
+          <rect x="822" y="114" width="104" height="226" />
+          <rect x="938" y="48" width="108" height="292" />
+          <rect x="962" y="24" width="60" height="24" />
+          <rect x="1080" y="142" width="96" height="198" />
+          <rect x="1194" y="64" width="104" height="276" />
+          <rect x="1220" y="38" width="52" height="26" />
         </g>
 
-        {/* Layer 2: Mid-ground modern glass towers (minimal gaps, grounded at y=340) */}
+        {/* Layer 2: Crisp foreground architectural buildings with windows */}
         <g>
-          <rect x="18" y="192" width="54" height="148" fill="url(#sky-mid)" />
-          <rect x="18" y="192" width="54" height="148" fill="url(#win-grid)" opacity="0.5" />
+          {FOREGROUND_BUILDINGS.map((b) => {
+            const fill = FILL_BY_TONE[b.tone];
+            const bottomY = b.y + b.h;
+            return (
+              <g key={b.id}>
+                {/* Main building body */}
+                {b.roof === "slant-right" ? (
+                  <polygon
+                    points={`${b.x},${b.y} ${b.x + b.w},${b.y + 14} ${b.x + b.w},${HORIZON_Y} ${b.x},${HORIZON_Y}`}
+                    fill={fill}
+                  />
+                ) : b.roof === "slant-left" ? (
+                  <polygon
+                    points={`${b.x},${b.y + 14} ${b.x + b.w},${b.y} ${b.x + b.w},${HORIZON_Y} ${b.x},${HORIZON_Y}`}
+                    fill={fill}
+                  />
+                ) : (
+                  <rect x={b.x} y={b.y} width={b.w} height={b.h} fill={fill} />
+                )}
 
-          <polygon points="78,158 128,140 128,340 78,340" fill="url(#sky-mid)" />
-          <rect x="134" y="172" width="52" height="168" fill="url(#sky-mid)" />
-          <rect x="134" y="172" width="52" height="168" fill="url(#win-grid)" opacity="0.45" />
+                {/* Stepped crown + spire */}
+                {b.roof === "stepped" && (
+                  <>
+                    <rect
+                      x={b.x + b.w * 0.18}
+                      y={b.y - 18}
+                      width={b.w * 0.64}
+                      height={18}
+                      fill={fill}
+                    />
+                    <rect
+                      x={b.x + b.w * 0.34}
+                      y={b.y - 32}
+                      width={b.w * 0.32}
+                      height={14}
+                      fill={fill}
+                    />
+                    {b.spireHeight && (
+                      <line
+                        x1={b.x + b.w / 2}
+                        y1={b.y - 32 - b.spireHeight}
+                        x2={b.x + b.w / 2}
+                        y2={b.y - 32}
+                        stroke="#047857"
+                        strokeOpacity="0.38"
+                        strokeWidth="2"
+                      />
+                    )}
+                  </>
+                )}
 
-          <rect x="192" y="150" width="64" height="190" fill="url(#sky-mid)" />
-          <rect x="206" y="128" width="36" height="22" fill="url(#sky-mid)" />
-          <line x1="224" y1="106" x2="224" y2="128" stroke="#10b981" strokeOpacity="0.34" strokeWidth="2" />
+                {/* Gable roof */}
+                {b.roof === "gable" && (
+                  <polygon
+                    points={`${b.x + b.w * 0.2},${b.y} ${b.x + b.w * 0.5},${b.y - 16} ${b.x + b.w * 0.8},${b.y}`}
+                    fill={fill}
+                  />
+                )}
 
-          <rect x="262" y="182" width="66" height="158" fill="url(#sky-mid)" />
-          <rect x="262" y="182" width="66" height="158" fill="url(#win-grid)" opacity="0.42" />
-
-          <rect x="334" y="162" width="56" height="178" fill="url(#sky-mid)" />
-          <polygon points="396,144 446,162 446,340 396,340" fill="url(#sky-mid)" />
-
-          {/* Center municipal spire & civic dome */}
-          <rect x="454" y="156" width="58" height="184" fill="url(#sky-mid)" />
-          <rect x="454" y="156" width="58" height="184" fill="url(#win-grid)" opacity="0.4" />
-          <path d="M528 202 C528 168 596 168 596 202 Z" fill="url(#sky-mid)" />
-          <rect x="520" y="202" width="84" height="138" fill="url(#sky-mid)" />
-          <line x1="562" y1="154" x2="562" y2="178" stroke="#059669" strokeOpacity="0.38" strokeWidth="2" />
-
-          <rect x="612" y="166" width="56" height="174" fill="url(#sky-mid)" />
-          <rect x="674" y="148" width="62" height="192" fill="url(#sky-mid)" />
-          <rect x="674" y="148" width="62" height="192" fill="url(#win-grid)" opacity="0.45" />
-
-          <rect x="742" y="176" width="58" height="164" fill="url(#sky-mid)" />
-          <polygon points="806,136 862,154 862,340 806,340" fill="url(#sky-mid)" />
-          <rect x="868" y="168" width="62" height="172" fill="url(#sky-mid)" />
-          <rect x="868" y="168" width="62" height="172" fill="url(#win-grid)" opacity="0.45" />
-
-          <rect x="936" y="120" width="56" height="220" fill="url(#sky-mid)" />
-          <rect x="950" y="98" width="28" height="22" fill="url(#sky-mid)" />
-          <line x1="964" y1="76" x2="964" y2="98" stroke="#10b981" strokeOpacity="0.36" strokeWidth="2" />
-          <rect x="936" y="120" width="56" height="220" fill="url(#win-grid)" opacity="0.5" />
-
-          <rect x="998" y="172" width="60" height="168" fill="url(#sky-mid)" />
-          <rect x="1064" y="144" width="58" height="196" fill="url(#sky-mid)" />
-          <rect x="1064" y="144" width="58" height="196" fill="url(#win-grid)" opacity="0.45" />
-
-          <rect x="1128" y="170" width="56" height="170" fill="url(#sky-mid)" />
-          <polygon points="1190,158 1246,142 1246,340 1190,340" fill="url(#sky-mid)" />
-          <rect x="1252" y="176" width="62" height="164" fill="url(#sky-mid)" />
-          <rect x="1320" y="152" width="56" height="188" fill="url(#sky-mid)" />
-          <rect x="1382" y="180" width="58" height="160" fill="url(#sky-mid)" />
+                {/* Windows */}
+                {renderWindows({ ...b, h: bottomY - b.y })}
+              </g>
+            );
+          })}
         </g>
 
-        {/* Layer 3: Foreground crisp emerald architectural accents grounded at y=340 */}
-        <g>
-          <rect x="48" y="212" width="40" height="128" fill="url(#sky-front)" />
-          <rect x="158" y="196" width="46" height="144" fill="url(#sky-civic)" />
-          <rect x="294" y="204" width="44" height="136" fill="url(#sky-front)" />
-          <rect x="412" y="184" width="48" height="156" fill="url(#sky-civic)" />
-          <line x1="436" y1="162" x2="436" y2="184" stroke="#059669" strokeOpacity="0.36" strokeWidth="1.5" />
-          <rect x="634" y="192" width="46" height="148" fill="url(#sky-front)" />
-          <rect x="768" y="198" width="44" height="142" fill="url(#sky-civic)" />
-          <rect x="900" y="204" width="42" height="136" fill="url(#sky-front)" />
-          <rect x="1030" y="188" width="48" height="152" fill="url(#sky-civic)" />
-          <rect x="1156" y="198" width="44" height="142" fill="url(#sky-front)" />
-          <rect x="1284" y="192" width="48" height="148" fill="url(#sky-civic)" />
-        </g>
-
-        {/* Ground surface horizon line flush with 3D tile start */}
-        <line
-          x1="0"
-          y1="339"
-          x2="1440"
-          y2="339"
-          stroke="#10b981"
-          strokeOpacity="0.24"
-          strokeWidth="2"
-        />
+        {/* Ground baseline flush with 3D tile horizon */}
+        <rect x="0" y="334" width="1440" height="6" fill="#059669" fillOpacity="0.22" />
       </svg>
     </div>
   );
