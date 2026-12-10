@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, Loader2 } from "lucide-react";
 import { TaxRecordItem } from "../types";
 
 interface EditTaxModalProps {
@@ -103,6 +103,7 @@ export default function EditTaxModal({ tax, onClose }: EditTaxModalProps) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (updateMutation.isPending) return;
             setError("");
             updateMutation.mutate();
           }}
@@ -228,8 +229,11 @@ export default function EditTaxModal({ tax, onClose }: EditTaxModalProps) {
             <button
               type="submit"
               disabled={updateMutation.isPending}
-              className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {updateMutation.isPending && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              )}
               {updateMutation.isPending
                 ? "Updating..."
                 : "Save Changes & Sync"}

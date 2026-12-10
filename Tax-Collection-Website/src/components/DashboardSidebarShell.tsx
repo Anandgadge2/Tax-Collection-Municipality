@@ -15,14 +15,16 @@ import {
   Menu,
   ReceiptText,
   UserCog,
+  Users,
   X,
+  Loader2,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { OfficerProfile } from "@/app/dashboard/types";
 
 interface DashboardSidebarShellProps {
   officer: OfficerProfile | null | undefined;
-  activeRoute: "profile" | "collectors";
+  activeRoute: "profile" | "collectors" | "users";
   headerTitle: string;
   headerRight?: ReactNode;
   children: ReactNode;
@@ -48,13 +50,29 @@ export default function DashboardSidebarShell({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const isSidebarExpanded = !sidebarCollapsed || sidebarHovered;
+  const officerWards = (officer?.wardAssigned || "")
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean);
+  const canManageWardUsers =
+    officer?.role === "ADMIN" ||
+    (officer?.role === "TAX_COLLECTOR" &&
+      (officerWards.length > 1 ||
+        officer?.wardAssigned?.trim().toUpperCase() === "ALL"));
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    queryClient.clear();
-    router.push("/");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      queryClient.clear();
+      router.push("/");
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -178,6 +196,36 @@ export default function DashboardSidebarShell({
                   </span>
                 </Link>
               )}
+
+              {canManageWardUsers && (
+                <Link
+                  href="/dashboard/users"
+                  title={!isSidebarExpanded ? "Ward Users" : undefined}
+                  className={`group relative flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                    !isSidebarExpanded ? "justify-center px-0" : ""
+                  } ${
+                    activeRoute === "users"
+                      ? "bg-emerald-50 text-emerald-800 shadow-2xs ring-1 ring-emerald-200"
+                      : "text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Users
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110 ${
+                        activeRoute === "users"
+                          ? "text-emerald-700"
+                          : "text-slate-500 group-hover:text-emerald-700"
+                      }`}
+                    />
+                    {isSidebarExpanded && (
+                      <span className="truncate whitespace-nowrap transition-transform duration-150 group-hover:translate-x-0.5">
+                        Ward Users
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              )}
             </nav>
           </div>
         </div>
@@ -229,14 +277,21 @@ export default function DashboardSidebarShell({
           <button
             type="button"
             onClick={handleLogout}
+            disabled={loggingOut}
             title="Sign Out"
-            className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
+            className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50 ${
               !isSidebarExpanded ? "px-0" : "px-3"
             }`}
           >
-            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {loggingOut ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
             {isSidebarExpanded && (
-              <span className="whitespace-nowrap">Sign Out</span>
+              <span className="whitespace-nowrap">
+                {loggingOut ? "Signing out..." : "Sign Out"}
+              </span>
             )}
           </button>
         </div>
@@ -329,6 +384,28 @@ export default function DashboardSidebarShell({
                         <span>Tax Collectors</span>
                       </Link>
                     )}
+
+                    {canManageWardUsers && (
+                      <Link
+                        href="/dashboard/users"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] font-semibold transition ${
+                          activeRoute === "users"
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                            : "text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900"
+                        }`}
+                      >
+                        <Users
+                          aria-hidden="true"
+                          className={`h-4 w-4 shrink-0 ${
+                            activeRoute === "users"
+                              ? "text-emerald-700"
+                              : "text-slate-500"
+                          }`}
+                        />
+                        <span>Ward Users</span>
+                      </Link>
+                    )}
                   </nav>
                 </div>
               </div>
@@ -368,10 +445,15 @@ export default function DashboardSidebarShell({
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
+                  disabled={loggingOut}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Sign Out</span>
+                  {loggingOut ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{loggingOut ? "Signing out..." : "Sign Out"}</span>
                 </button>
               </div>
             </motion.aside>
@@ -411,9 +493,9 @@ export default function DashboardSidebarShell({
         </header>
 
         <main
-          className={`w-full space-y-5 py-6 transition-[padding,max-width] duration-200 ${
+          className={`w-full space-y-5 py-4 transition-[padding,max-width] duration-200 sm:py-6 ${
             isSidebarExpanded
-              ? "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
+              ? "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
               : "px-4 sm:px-3.5 lg:px-4"
           }`}
         >

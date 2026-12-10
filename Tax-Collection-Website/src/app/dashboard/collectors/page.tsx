@@ -18,6 +18,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Trash2,
+  Loader2,
 } from "lucide-react";
 import { CollectorsPageSkeleton } from "@/components/Skeleton";
 import DashboardSidebarShell from "@/components/DashboardSidebarShell";
@@ -35,6 +36,13 @@ interface OfficerItem {
   _count: {
     collections: number;
   };
+  subordinateUsers?: {
+    id: string;
+    employeeId: string;
+    name: string;
+    wardAssigned: string | null;
+    isActive: boolean;
+  }[];
 }
 
 function parseWardSelection(
@@ -550,6 +558,36 @@ export default function TaxCollectorsAdminPage() {
                           ))}
                         </div>
 
+                        {item.role === "TAX_COLLECTOR" && (
+                          <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 text-[11px]">
+                            <div className="font-semibold text-slate-700">
+                              Delegated Ward Users (
+                              {item.subordinateUsers?.length ?? 0})
+                            </div>
+                            {(item.subordinateUsers?.length ?? 0) === 0 ? (
+                              <div className="mt-0.5 text-[10px] text-slate-500">
+                                No ward users assigned yet.
+                              </div>
+                            ) : (
+                              <div className="mt-1.5 space-y-1">
+                                {item.subordinateUsers!.map((u) => (
+                                  <div
+                                    key={u.id}
+                                    className="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200/70"
+                                  >
+                                    <span className="font-semibold text-slate-800">
+                                      {u.name} ({u.employeeId})
+                                    </span>
+                                    <span className="font-mono text-[10px] font-semibold text-emerald-800">
+                                      {u.wardAssigned || "Unassigned"}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                           <span className="font-mono text-xs text-slate-600">
                             {item._count.collections} collections
@@ -605,6 +643,9 @@ export default function TaxCollectorsAdminPage() {
                         <th className="px-4 py-3 font-semibold">
                           Assigned Ward(s)
                         </th>
+                        <th className="px-4 py-3 font-semibold">
+                          Delegated Ward Users
+                        </th>
                         <th className="px-4 py-3 font-semibold">Status</th>
                         <th className="px-4 py-3 font-semibold">Action</th>
                       </tr>
@@ -648,6 +689,41 @@ export default function TaxCollectorsAdminPage() {
                                   </span>
                                 ))}
                               </div>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {item.role === "ADMIN" ? (
+                                <span className="text-[11px] text-slate-400">
+                                  All Wards (Admin)
+                                </span>
+                              ) : (item.subordinateUsers?.length ?? 0) === 0 ? (
+                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                                  0 Ward Users
+                                </span>
+                              ) : (
+                                <div className="space-y-1">
+                                  <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                                    {item.subordinateUsers!.length} Ward User
+                                    {item.subordinateUsers!.length === 1
+                                      ? ""
+                                      : "s"}
+                                  </span>
+                                  <div className="space-y-0.5">
+                                    {item.subordinateUsers!.map((u) => (
+                                      <div
+                                        key={u.id}
+                                        className="text-[11px] text-slate-700"
+                                      >
+                                        <span className="font-semibold">
+                                          {u.name}
+                                        </span>{" "}
+                                        <span className="font-mono text-[10px] text-emerald-800">
+                                          ({u.wardAssigned || "Unassigned"})
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3.5">
                               <span
@@ -741,6 +817,7 @@ export default function TaxCollectorsAdminPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (createMutation.isPending) return;
                 setCreateError("");
                 createMutation.mutate();
               }}
@@ -870,8 +947,11 @@ export default function TaxCollectorsAdminPage() {
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                  {createMutation.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  )}
                   {createMutation.isPending
                     ? "Registering..."
                     : "Register Collector"}
@@ -920,6 +1000,7 @@ export default function TaxCollectorsAdminPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (updateMutation.isPending) return;
                 setEditError("");
                 updateMutation.mutate();
               }}
@@ -1005,8 +1086,11 @@ export default function TaxCollectorsAdminPage() {
                 <button
                   type="submit"
                   disabled={updateMutation.isPending}
-                  className="rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                  {updateMutation.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  )}
                   {updateMutation.isPending ? "Saving..." : "Save Changes"}
                 </button>
               </div>
@@ -1072,9 +1156,15 @@ export default function TaxCollectorsAdminPage() {
               <button
                 type="button"
                 disabled={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate(deletingOfficer.id)}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
+                onClick={() => {
+                  if (deleteMutation.isPending) return;
+                  deleteMutation.mutate(deletingOfficer.id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
+                {deleteMutation.isPending && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
                 {deleteMutation.isPending ? "Deleting..." : "Delete Collector"}
               </button>
             </div>

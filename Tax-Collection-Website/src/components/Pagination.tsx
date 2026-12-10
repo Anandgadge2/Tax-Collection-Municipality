@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
 interface PaginationProps {
   page: number;
@@ -8,6 +8,7 @@ interface PaginationProps {
   total: number;
   limit: number;
   onPageChange: (nextPage: number) => void;
+  loading?: boolean;
 }
 
 export default function Pagination({
@@ -16,6 +17,7 @@ export default function Pagination({
   total,
   limit,
   onPageChange,
+  loading = false,
 }: PaginationProps) {
   if (total === 0) return null;
 
@@ -34,21 +36,22 @@ export default function Pagination({
         <button
           type="button"
           onClick={() => onPageChange(page - 1)}
-          disabled={page <= 1}
+          disabled={page <= 1 || loading}
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Prev
         </button>
 
-        <span className="px-2.5 font-mono text-slate-700">
+        <span className="inline-flex items-center gap-1.5 px-2.5 font-mono text-slate-700">
+          {loading && <Loader2 className="h-3 w-3 animate-spin text-emerald-700" />}
           Page {page} / {totalPages}
         </span>
 
         <button
           type="button"
           onClick={() => onPageChange(page + 1)}
-          disabled={page >= totalPages}
+          disabled={page >= totalPages || loading}
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next

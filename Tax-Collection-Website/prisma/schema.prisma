@@ -10,6 +10,7 @@ datasource db {
 enum OfficerRole {
   ADMIN
   TAX_COLLECTOR
+  WARD_USER
   AUDITOR
 }
 
@@ -65,9 +66,12 @@ model Officer {
   email             String              @unique
   passwordHash      String
   role              OfficerRole         @default(TAX_COLLECTOR)
-  wardAssigned      String?
-  isActive          Boolean             @default(true)
-  createdAt         DateTime            @default(now())
+  wardAssigned       String?
+  isActive           Boolean             @default(true)
+  createdByOfficerId String?
+  createdByOfficer   Officer?            @relation("OfficerHierarchy", fields: [createdByOfficerId], references: [id], onDelete: SetNull)
+  subordinateUsers   Officer[]           @relation("OfficerHierarchy")
+  createdAt          DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   collections       Payment[]
   auditLogs         AuditLog[]

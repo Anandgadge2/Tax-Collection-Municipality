@@ -46,6 +46,8 @@ import {
   BellRing,
   Globe,
   UserCog,
+  Users,
+  Loader2,
 } from "lucide-react";
 import {
   DASHBOARD_LANGUAGES,
@@ -113,6 +115,8 @@ export default function OfficerDashboardPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [collectingId, setCollectingId] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [openTaxMenu, setOpenTaxMenu] = useState<
     "merged" | "category" | "status" | null
   >(null);
@@ -299,6 +303,7 @@ export default function OfficerDashboardPage() {
 
   const collectMutation = useMutation({
     mutationFn: async (taxRecordId: string) => {
+      setCollectingId(taxRecordId);
       const res = await fetch("/api/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -313,7 +318,15 @@ export default function OfficerDashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["properties"] });
     },
+    onSettled: () => {
+      setCollectingId(null);
+    },
   });
+
+  const handleCollectTax = (taxRecordId: string) => {
+    if (collectMutation.isPending) return;
+    collectMutation.mutate(taxRecordId);
+  };
 
   const createTaxMutation = useMutation({
     mutationFn: async () => {
@@ -401,10 +414,24 @@ export default function OfficerDashboardPage() {
     },
   });
 
+  const handleSendReminder = (payload: {
+    mode: "single" | "broadcast_overdue";
+    taxRecordId?: string;
+  }) => {
+    if (reminderMutation.isPending) return;
+    reminderMutation.mutate(payload);
+  };
+
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    queryClient.clear();
-    router.push("/");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      queryClient.clear();
+      router.push("/");
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleRefresh = async () => {
@@ -570,6 +597,15 @@ export default function OfficerDashboardPage() {
   };
 
   const officer = officerQuery.data;
+  const officerAssignedWards = (officer?.wardAssigned || "")
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean);
+  const canManageWardUsers =
+    officer?.role === "ADMIN" ||
+    (officer?.role === "TAX_COLLECTOR" &&
+      (officerAssignedWards.length > 1 ||
+        officer?.wardAssigned?.trim().toUpperCase() === "ALL"));
   const rawTaxes = taxesQuery.data?.taxes ?? [];
   const taxOffset = (taxPage - 1) * 6;
   const indexedTaxes = rawTaxes.map((t, i) => ({
@@ -671,6 +707,19 @@ export default function OfficerDashboardPage() {
 
   return (
     <div className="flex min-h-screen scroll-smooth bg-slate-50 text-slate-900">
+      {isRefreshing && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-emerald-100"
+        >
+          <motion.div
+            className="h-full w-1/3 bg-emerald-600"
+            initial={{ x: "-100%" }}
+            animate={{ x: "300%" }}
+            transition={{ repeat: Infinity, duration: 1.1, ease: "easeInOut" }}
+          />
+        </div>
+      )}
       {/* Collapsible + Hover-to-Expand Executive Light Sidebar (Desktop) */}
       <aside
         aria-label="Primary Sidebar Navigation"
@@ -809,6 +858,28 @@ export default function OfficerDashboardPage() {
                     </span>
                   </Link>
                 )}
+
+                {canManageWardUsers && (
+                  <Link
+                    href="/dashboard/users"
+                    title={!isSidebarExpanded ? "Ward Users" : undefined}
+                    className={`group relative flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold text-slate-700 transition-all duration-150 hover:bg-emerald-50/60 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      !isSidebarExpanded ? "justify-center px-0" : ""
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Users
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150 group-hover:scale-110 group-hover:text-emerald-700"
+                      />
+                      {isSidebarExpanded && (
+                        <span className="truncate whitespace-nowrap transition-transform duration-150 group-hover:translate-x-0.5">
+                          Ward Users
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                )}
               </nav>
             </div>
           </div>
@@ -856,14 +927,21 @@ export default function OfficerDashboardPage() {
             <button
               type="button"
               onClick={handleLogout}
+              disabled={loggingOut}
               title="Sign Out"
-              className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 ${
+              className={`flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50 ${
                 !isSidebarExpanded ? "px-0" : "px-3"
               }`}
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {loggingOut ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
               {isSidebarExpanded && (
-                <span className="whitespace-nowrap">{t.signOut}</span>
+                <span className="whitespace-nowrap">
+                  {loggingOut ? "Signing out..." : t.signOut}
+                </span>
               )}
             </button>
           </div>
@@ -965,6 +1043,22 @@ export default function OfficerDashboardPage() {
                         </span>
                       </Link>
                     )}
+
+                    {canManageWardUsers && (
+                      <Link
+                        href="/dashboard/users"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] font-semibold text-slate-700 transition hover:bg-emerald-50/60 hover:text-emerald-900"
+                      >
+                        <span className="flex items-center gap-3">
+                          <Users
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0 text-slate-500"
+                          />
+                          <span>Ward Users</span>
+                        </span>
+                      </Link>
+                    )}
                   </nav>
                 </div>
               </div>
@@ -1000,10 +1094,15 @@ export default function OfficerDashboardPage() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
+                  disabled={loggingOut}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.signOut}</span>
+                  {loggingOut ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{loggingOut ? "Signing out..." : t.signOut}</span>
                 </button>
               </div>
             </motion.aside>
@@ -1074,11 +1173,16 @@ export default function OfficerDashboardPage() {
                 <button
                   type="button"
                   onClick={handleLogout}
+                  disabled={loggingOut}
                   aria-label={t.logout}
                   title={t.logout}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  {loggingOut ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                  )}
                 </button>
               </div>
             </div>
@@ -1239,11 +1343,16 @@ export default function OfficerDashboardPage() {
               <button
                 type="button"
                 onClick={handleLogout}
+                disabled={loggingOut}
                 title={t.logout}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 lg:hidden"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
               >
-                <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.logout}</span>
+                {loggingOut ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                ) : (
+                  <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>{loggingOut ? "..." : t.logout}</span>
               </button>
             </div>
           </div>
@@ -1443,13 +1552,13 @@ export default function OfficerDashboardPage() {
                 setTaxPage(1);
                 setActiveTab("taxes");
               }}
-              onCollect={(id) => collectMutation.mutate(id)}
+              onCollect={handleCollectTax}
               collectPending={collectMutation.isPending}
               onSendReminder={(taxRecordId) =>
-                reminderMutation.mutate({ mode: "single", taxRecordId })
+                handleSendReminder({ mode: "single", taxRecordId })
               }
               onBroadcastOverdue={() =>
-                reminderMutation.mutate({ mode: "broadcast_overdue" })
+                handleSendReminder({ mode: "broadcast_overdue" })
               }
               reminderPendingId={reminderPendingId}
               broadcastPending={reminderPendingId === "BROADCAST"}
@@ -1964,18 +2073,22 @@ export default function OfficerDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    reminderMutation.mutate({
+                                    handleSendReminder({
                                       mode: "single",
                                       taxRecordId: tax.id,
                                     })
                                   }
-                                  disabled={reminderPendingId === tax.id}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                  disabled={reminderMutation.isPending}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  <BellRing
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
+                                  {reminderPendingId === tax.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                  ) : (
+                                    <BellRing
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
                                   {reminderPendingId === tax.id
                                     ? "Sending..."
                                     : "Remind"}
@@ -1993,15 +2106,21 @@ export default function OfficerDashboardPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => collectMutation.mutate(tax.id)}
+                                  onClick={() => handleCollectTax(tax.id)}
                                   disabled={collectMutation.isPending}
-                                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                  <CreditCard
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  Collect
+                                  {collectMutation.isPending && collectingId === tax.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                  ) : (
+                                    <CreditCard
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  {collectMutation.isPending && collectingId === tax.id
+                                    ? "Collecting..."
+                                    : "Collect"}
                                 </button>
                               </div>
                             )}
@@ -2211,19 +2330,23 @@ export default function OfficerDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        reminderMutation.mutate({
+                                        handleSendReminder({
                                           mode: "single",
                                           taxRecordId: tax.id,
                                         })
                                       }
-                                      disabled={reminderPendingId === tax.id}
+                                      disabled={reminderMutation.isPending}
                                       title="Push official reminder to citizen's WhatsApp chat"
-                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                      <BellRing
-                                        className="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
+                                      {reminderPendingId === tax.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        <BellRing
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
                                       {reminderPendingId === tax.id
                                         ? "Sending..."
                                         : "Remind"}
@@ -2242,16 +2365,22 @@ export default function OfficerDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        collectMutation.mutate(tax.id)
+                                        handleCollectTax(tax.id)
                                       }
                                       disabled={collectMutation.isPending}
-                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                      <CreditCard
-                                        className="h-3.5 w-3.5"
-                                        aria-hidden="true"
-                                      />
-                                      Collect
+                                      {collectMutation.isPending && collectingId === tax.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                      ) : (
+                                        <CreditCard
+                                          className="h-3.5 w-3.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      {collectMutation.isPending && collectingId === tax.id
+                                        ? "Collecting..."
+                                        : "Collect"}
                                     </button>
                                   </div>
                                 )}
@@ -2414,18 +2543,22 @@ export default function OfficerDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  reminderMutation.mutate({
+                                  handleSendReminder({
                                     mode: "single",
                                     taxRecordId: tax.id,
                                   })
                                 }
-                                disabled={reminderPendingId === tax.id}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                                disabled={reminderMutation.isPending}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                <BellRing
-                                  className="h-3.5 w-3.5"
-                                  aria-hidden="true"
-                                />
+                                {reminderPendingId === tax.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <BellRing
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
                                 {reminderPendingId === tax.id
                                   ? "Sending..."
                                   : "Send Reminder"}
@@ -2443,15 +2576,19 @@ export default function OfficerDashboardPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => collectMutation.mutate(tax.id)}
+                                onClick={() => handleCollectTax(tax.id)}
                                 disabled={collectMutation.isPending}
-                                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                <CreditCard
-                                  className="h-4 w-4"
-                                  aria-hidden="true"
-                                />
-                                {collectMutation.isPending
+                                {collectMutation.isPending && collectingId === tax.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <CreditCard
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {collectMutation.isPending && collectingId === tax.id
                                   ? "Recording..."
                                   : "Collect at Counter"}
                               </button>
@@ -2468,6 +2605,7 @@ export default function OfficerDashboardPage() {
                 <Pagination
                   {...taxesQuery.data.pagination}
                   onPageChange={setTaxPage}
+                  loading={taxesQuery.isFetching}
                 />
               )}
             </div>
@@ -2768,6 +2906,7 @@ export default function OfficerDashboardPage() {
                 <Pagination
                   {...propertiesQuery.data.pagination}
                   onPageChange={setPropPage}
+                  loading={propertiesQuery.isFetching}
                 />
               )}
             </div>
@@ -3009,6 +3148,7 @@ export default function OfficerDashboardPage() {
                 <Pagination
                   {...invoicesQuery.data.pagination}
                   onPageChange={setInvPage}
+                  loading={invoicesQuery.isFetching}
                 />
               )}
             </div>
@@ -3065,6 +3205,7 @@ export default function OfficerDashboardPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (createTaxMutation.isPending) return;
                 createTaxMutation.mutate();
               }}
               className="space-y-5 p-6"
@@ -3330,8 +3471,11 @@ export default function OfficerDashboardPage() {
                 <button
                   type="submit"
                   disabled={createTaxMutation.isPending}
-                  className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                  {createTaxMutation.isPending && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  )}
                   {createTaxMutation.isPending
                     ? "Saving Assessment..."
                     : "Save Tax Assessment"}

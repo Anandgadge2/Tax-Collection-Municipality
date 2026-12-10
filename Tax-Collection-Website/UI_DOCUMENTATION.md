@@ -1,179 +1,233 @@
-# Standard Web UI Architecture & Design System Blueprint
+# Standard Web UI Architecture & Design System Specification
 
-> **Purpose:** This document is a **generalized, reusable UI architecture and design-system reference** designed to be carried forward into **future website projects**, while also documenting the concrete implementation of the current **CivicTax Municipal Command Center** workspace.
-> **Auto-Sync Rule:** Whenever any UI component, page, modal, layout, style, or design token is modified in this project, **update this document** and append an entry to the [UI Change Log](#8-ui-change-log).
-> **Project Design System Source:** [`design-system/civictax/MASTER.md`](./design-system/civictax/MASTER.md)
-
----
-
-## Quick Reuse Guide for Future Website Projects
-
-When starting a new web application from this UI blueprint:
-1. **Swap Brand & Semantic Tokens** in `src/app/globals.css` (`--color-primary`, `--color-secondary`, `--color-accent`, `--background`, `--foreground`).
-2. **Swap Typography Pair** in `src/app/layout.tsx` (keep 1 crisp Sans-Serif + 1 Monospace font for IDs, amounts, and metrics).
-3. **Keep the Core Layout Shells**:
-   - Split-screen institutional/SaaS Login Portal (`/`)
-   - Collapsible + hover-to-expand sticky in-flow Sidebar + Mobile Drawer + Sticky Top Bar (`/dashboard`)
-   - User/Operator Profile (`/dashboard/profile`) and Branded 404 (`/not-found`)
-4. **Reuse the Battle-Tested UI Patterns**: Liquid Glass surfaces, Custom Viewport-Constrained Dropdowns, Responsive Search + View-Toggle toolbars, Clickable KPI Drill-Down Strips, Draggable/Minimisable Floating Assistant Drawers, and A4 Print-Isolated Modals.
+> **How to Use This Document in Future Website Projects (Prompt-Ready Blueprint):**
+> When starting any new web application, attach or paste this `UI_DOCUMENTATION.md` file into your prompt and instruct:
+> *"Implement the UI of this project using `UI_DOCUMENTATION.md` as the exact design system, layout shell, responsive rules, skeleton loaders, and component patterns—adapting only the brand name, domain copy, and data fields."*
+>
+> **Auto-Sync Rule (Current Project):** Whenever any UI component, page, modal, layout, style, or design token is modified in this project, **update this document** and append an entry to **Section 8 (UI Change Log)**.
+> **Current Project Design System Source:** [`design-system/civictax/MASTER.md`](./design-system/civictax/MASTER.md)
 
 ---
 
-## 1. UI Tech Stack & Styling Architecture
+## 1. Tech Stack & Core Setup (Copy-Paste Standard)
 
-| Layer | Standard Technology | Generalized Role | Current Project Notes |
+| Layer | Package / Tool | Implementation Standard |
+|---|---|---|
+| **Framework** | Next.js 15 (App Router) | App Router under `src/app/` (`layout.tsx`, `page.tsx`, `not-found.tsx`, `dashboard/`) |
+| **Styling** | Tailwind CSS v4 (`@import "tailwindcss"`) | Theme variables & utilities in `src/app/globals.css` (`@theme inline`) |
+| **Typography** | `next/font/google` (`IBM_Plex_Sans` + `IBM_Plex_Mono`) | Sans (`400, 500, 600, 700`) for UI + Mono (`400–700`) for IDs, currency, dates, and counters |
+| **Icons** | `lucide-react` | Crisp vector SVG icons everywhere; **never use emojis as structural UI icons** |
+| **Motion** | `framer-motion` | Micro-interactions, shared `layoutId` active bars, spring modals, draggable drawer; wrapped globally in `<MotionConfig reducedMotion="user">` |
+| **Server State** | `@tanstack/react-query` | Configured in `src/components/QueryProvider.tsx` (`staleTime: 2500`, `retry: 1`, `refetchOnWindowFocus: true`) |
+| **Optional 3D / WebGL** | `three` | Self-contained `useEffect` canvases with `ResizeObserver` & `renderer.dispose()` cleanup |
+
+### Root Layout Contract (`src/app/layout.tsx`)
+- Load Sans (`--font-ibm-plex-sans`) and Mono (`--font-ibm-plex-mono`) on `<html>`.
+- Body classes: `min-h-screen bg-slate-50 font-sans text-slate-900 antialiased selection:bg-emerald-600/15 selection:text-emerald-950`.
+- Wrap `{children}` in `<QueryProvider>`.
+
+---
+
+## 2. Exact Design Tokens & Global CSS (`src/app/globals.css`)
+
+### 2.1 Semantic Color Palette (Light Executive Theme)
+
+Swap only `--color-primary`, `--color-primary-hover`, `--color-secondary`, and `--color-accent` if re-theming for another brand; keep neutral slate surfaces for high-contrast (`>= 4.5:1`) executive readability.
+
+| Role | CSS Variable | Default Hex | Tailwind Equivalent / Usage |
 |---|---|---|---|
-| **Framework** | Next.js 15 (App Router) | Server/Client routing, layouts, API integration | Pages & components under `src/app/` |
-| **Styling** | Tailwind CSS v4 (`@import "tailwindcss"`) | Utility-first styling + CSS theme variables | Configured in `src/app/globals.css` with `@theme inline` |
-| **Typography** | Sans + Mono Google Fonts (`next/font/google`) | Readable UI copy + aligned tabular/IDs | `IBM_Plex_Sans` (400–700) & `IBM_Plex_Mono` (400–700) in `src/app/layout.tsx` |
-| **Icons** | `lucide-react` | Crisp vector iconography (no structural emojis) | Used exclusively across nav, buttons, badges, and empty states |
-| **Motion** | `framer-motion` | Micro-interactions, shared-layout tabs, modals, drawers | Wrapped globally in `MotionConfig reducedMotion="user"` |
-| **3D / WebGL** | `three` | Optional ambient backgrounds & 3D telemetry scenes | `CivicScene3D.tsx` & `FinancialLedgerGrid.tsx` |
-| **Server State** | `@tanstack/react-query` | Caching, background polling, mutation invalidation | Configured in `QueryProvider.tsx` (`staleTime: 2500ms`) |
+| **Primary** | `--color-primary` | `#047857` | Primary CTAs, brand badge, active nav (`emerald-700`) |
+| **Primary Hover** | `--color-primary-hover` | `#065f46` | Hover state on primary buttons (`emerald-800`) |
+| **Secondary** | `--color-secondary` | `#1d4ed8` | Informational badges, links (`blue-700`) |
+| **Accent / Live** | `--color-accent` | `#059669` | Focus rings, live indicators (`emerald-600`) |
+| **Canvas** | `--background` | `#f8fafc` | Page background (`bg-slate-50`) |
+| **Foreground Ink** | `--foreground` | `#0f172a` | Primary headings & text (`text-slate-900`) |
+| **Card Surface** | `--color-card` | `#ffffff` | Cards, sidebar, modals (`bg-white`) |
+| **Muted Surface** | `--color-muted` | `#f1f5f9` | Table headers, inner stat boxes (`bg-slate-100`) |
+| **Muted Ink** | `--color-muted-foreground` | `#475569` | Labels, metadata (`text-slate-600`) |
+| **Hairline Border** | `--color-border` | `#e2e8f0` | `1px` dividers (`border-slate-200`) |
+| **Warning** | `--color-warning` | `#d97706` | Overdue / attention pills (`amber-600`) |
+| **Destructive** | `--color-destructive` | `#dc2626` | Errors, delete buttons, `LIVE` badge (`red-600`) |
+
+### 2.2 Global CSS Rules to Include Verbatim (`src/app/globals.css`)
+
+```css
+@import "tailwindcss";
+
+:root {
+  --color-primary: #047857;
+  --color-primary-hover: #065f46;
+  --color-secondary: #1d4ed8;
+  --color-accent: #059669;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-muted: #f1f5f9;
+  --color-muted-foreground: #475569;
+  --color-border: #e2e8f0;
+  --color-warning: #d97706;
+  --color-destructive: #dc2626;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body,
+.overflow-y-auto,
+.overflow-x-auto,
+.overflow-auto {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href] {
+  cursor: pointer;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth Shimmer Skeleton Loader */
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 45%, #f8fafc 50%, #f1f5f9 55%, #e2e8f0 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* A4 Portrait Print Isolation */
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  html, body { background: #ffffff !important; height: auto !important; overflow: visible !important; }
+  body * { visibility: hidden !important; }
+  #printable-invoice-card, #printable-invoice-card * { visibility: visible !important; }
+  #printable-invoice-card {
+    position: fixed !important; left: 0 !important; top: 0 !important;
+    width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 16px !important;
+    border: 1px solid #cbd5e1 !important; box-shadow: none !important; background: #ffffff !important;
+    page-break-inside: avoid !important; break-inside: avoid !important;
+  }
+  .no-print { display: none !important; }
+}
+```
+
+### 2.3 Liquid Glass & Responsive Breakpoint Standards
+- **Liquid Glass Panels**: Combine translucent surfaces (`bg-white/95 backdrop-blur-md`) with hairline `border-slate-200` on sticky headers, sidebars, dropdown popovers, and modal overlays (`bg-slate-900/50 backdrop-blur-xs`).
+- **Breakpoints**: Every screen must work cleanly at `375px` (mobile), `768px` (`md:` tablet), `1024px` (`lg:` laptop), and `1440px` (`max-w-7xl` desktop).
 
 ---
 
-## 2. Generalized Design Tokens & Global CSS (`src/app/globals.css`)
+## 3. Standard Page Shells & Layouts
 
-### 2.1 Semantic Color Token Matrix
+### 3.1 Split-Screen Authentication / Portal Landing (`src/app/page.tsx`)
+- **Top Institutional Header**: Brand mark (`h-10 w-10 rounded-xl bg-emerald-700 text-white font-bold`) + Portal title + concise status pills.
+- **Left Column (`lg:col-span-7`)**: Headline and concise platform overview.
+- **Right Column (`lg:col-span-5`)**: Clean authentication card (`rounded-2xl border border-slate-200 bg-white p-6 shadow-xs`) with email, password (`Eye`/`EyeOff` toggle), inline error alert banner, submit button, and optional demo account quick-fill buttons.
 
-Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal HealthTech) only require updating token values:
+### 3.2 Collapsible + Hover-to-Expand Dashboard Shell (`src/app/dashboard/page.tsx` & `src/components/DashboardSidebarShell.tsx`)
+- **Desktop Sidebar (`lg:flex`)**:
+  - Sticky in-flow (`sticky top-0 z-40 h-screen shrink-0 flex-col justify-between border-r border-slate-200 bg-white py-5 transition-all duration-200 ease-out`).
+  - **Widths**: `w-[268px] px-4` when expanded; `w-[76px] px-2.5` when collapsed.
+  - **Chevron Toggle**: Edge button (`absolute -right-3.5 top-7 z-40 h-7 w-7 rounded-full border border-slate-200 bg-white`) synced to `isSidebarExpanded = !sidebarCollapsed || sidebarHovered`.
+  - **Hover-to-Expand In-Flow**: Hovering a collapsed sidebar expands it in-flow (`268px`) so main content shifts cleanly beside it with **zero overlap**.
+  - **Nav Items**: `h-10 rounded-xl px-3 text-[13px] font-semibold` with emerald active pill (`bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200`) and hover micro-interactions (`hover:bg-emerald-50/60`, icon `group-hover:scale-110`, label `group-hover:translate-x-0.5`).
+  - **Profile Footer Card**: Clickable `<Link href="/dashboard/profile">` with `min-w-0 flex-1` and `break-words leading-snug` on multi-value fields (like multiple wards) so text **never overflows** the card border on any viewport; plus a full-width `Sign Out` button (`border-rose-200 bg-rose-50 text-rose-800`).
+- **Mobile & Tablet Drawer (`< lg`)**: `AnimatePresence` spring-animated slide-over (`w-72`) with `bg-slate-900/45 backdrop-blur-xs` overlay.
+- **Adaptive Main Workspace & Padding**:
+  - When `isSidebarExpanded`: `mx-auto max-w-7xl px-4 sm:px-6 lg:px-8` across `/dashboard` and all `DashboardSidebarShell` subpages.
+  - When `!isSidebarExpanded` (sidebar collapsed on tablet/laptop): removes `max-w-7xl` and tightens padding (`px-4 sm:px-3.5 lg:px-4`) so tables and cards expand cleanly across the full viewport.
+- **Sticky Top Bar (`<header>`)**:
+  - **Mobile (`< md`)**: Row 1 = Drawer `Menu` button (`lg:hidden`) + Title + icon-only `Refresh` & `Logout` buttons; Row 2 = Language Dropdown (`w-full`); Row 3 = Balanced `grid-cols-2` primary actions (`Simulator` + `Add`).
+  - **Tablet & Desktop (`md+`)**: Single-row layout with Title (+ optional `Ward:` scope pill with `truncate`) on the left, **Language Dropdown** (`md:ml-auto`) in the middle, and right-aligned action bar (`Simulator`, `Add`, `Refresh`, `md`-only `Logout`).
+- **Shared Shell Across Subpages**: `/dashboard/profile` and `/dashboard/collectors` wrap their content in `DashboardSidebarShell` (no redundant "Back to Dashboard" button; sidebar Command Modules link to `/dashboard?tab=<id>`).
 
-| Semantic Role | CSS Variable | Current Reference Value | Usage Guidelines |
-|---|---|---|---|
-| **Primary** | `--color-primary` | `#047857` (Civic Emerald) | Primary CTAs, brand mark, active nav highlights |
-| **Primary Hover** | `--color-primary-hover` | `#065F46` | Hover/active states for primary buttons |
-| **Secondary** | `--color-secondary` | `#1D4ED8` (Trust Blue) | Secondary badges, informational highlights, links |
-| **Accent / Live** | `--color-accent` | `#059669` | Keyboard focus rings, live sync/online indicators |
-| **Background Canvas** | `--background` | `#F8FAFC` (`bg-slate-50`) | Root page canvas |
-| **Foreground Ink** | `--foreground` | `#0F172A` (`text-slate-900`) | Primary headings and body text (`>= 4.5:1` contrast) |
-| **Card Surface** | `--color-card` | `#FFFFFF` | Elevated cards, sidebars, modals |
-| **Muted Surface** | `--color-muted` | `#F1F5F9` | Subtle containers, table headers, scrollbar track |
-| **Muted Foreground** | `--color-muted-foreground` | `#475569` (`text-slate-600`) | Captions, metadata, helper labels |
-| **Hairline Border** | `--color-border` | `#E2E8F0` (`border-slate-200`) | 1px dividers for cards, tables, and headers |
-| **Warning** | `--color-warning` | `#D97706` | Overdue/attention states and caution alerts |
-| **Destructive** | `--color-destructive` | `#DC2626` | Errors, sign-out/delete actions, live-recording badges |
+### 3.3 4-Card Clickable KPI Strip (Overview/Analytics Tab Only)
+- Layout: `grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4`.
+- Scoped strictly to `activeTab === "analytics"` so data tables stay uncluttered.
+- Every KPI card is a `<button>` that drills down to its related tab/filter or opens the simulator.
+- Always use proper singular/plural labels (`1 unpaid bill` vs `2 unpaid bills`, never `bill(s)`).
 
-### 2.2 Reusable CSS Utilities & Accessibility Standards
-
-- **Liquid Glass Surfaces (`.liquid-glass` & `.liquid-glass-emerald`)**:
-  - Semi-transparent frosted glass panels (`backdrop-filter: blur(...) saturate(...)`) with subtle specular inner highlights and hairline borders.
-  - Applied to sticky headers, desktop sidebar, mobile drawer, floating simulator/assistant headers, dropdown popovers, and modal backdrops.
-- **Tabular Numerics (`.tabular-nums`)**:
-  - Enforces `font-variant-numeric: tabular-nums` on all currency values, KPI counters, percentages, dates, and reference IDs so columns never jitter on live updates.
-- **Global Smooth Scrolling**:
-  - `scroll-behavior: smooth` and `-webkit-overflow-scrolling: touch` applied to `html`, `body`, and `.overflow-y-auto`, `.overflow-x-auto`, `.overflow-auto` containers, automatically disabled when `prefers-reduced-motion: reduce` is active.
-- **Interactive Cursor Enforcement**:
-  - `button:not(:disabled)`, `[role="button"]:not([aria-disabled="true"])`, `a[href]` enforce `cursor: pointer`.
-- **Custom Thin Scrollbar**:
-  - `6px` width/height, `#f1f5f9` track, `#cbd5e1` rounded thumb (`#94a3b8` on hover).
-- **A4 Print Isolation (`@media print` & `@page`)**:
-  - Configured for `A4 portrait` (`12mm` margin). Hides app chrome (`.no-print`) and isolates `#printable-invoice-card` so printable receipts/documents output cleanly on 1 page.
-- **Responsive Breakpoint Standard**:
-  - `375px` (Mobile: card stacks, full-screen overlays, 2-column action bars)
-  - `768px` (`md`: horizontal tables, single-row top bar)
-  - `1024px` (`lg`: persistent collapsible sidebar, multi-column analytics grid)
-  - `1440px` (`max-w-7xl` centered workspace container)
+### 3.4 Profile (`/dashboard/profile`), Admin Management (`/dashboard/collectors`), & `404` (`/not-found.tsx`)
+- **Profile Page**: Hero identity card + 2-column grid (`Account & Jurisdiction` + `Role Permissions & Active Session`).
+- **Admin Management Page** (`ADMIN`-only): 3-card summary strip, search bar, responsive mobile cards + desktop table, **Register Modal**, **Edit Modal** (name, multi-select pill picker, optional password reset, active toggle), and **Confirm Delete Modal**.
+- **`404` Page**: Centered `max-w-md` card with icon, `HTTP 404` mono badge, and return link to `/`.
 
 ---
 
-## 3. Standard Application Shell & Page Archetypes
+## 4. Reusable UI Component Patterns
 
-### 3.1 Root Layout Pattern (`src/app/layout.tsx`)
-- **Pattern**: Load Sans + Mono fonts via `next/font/google` as CSS variables on `<html>`, apply clean canvas & selection styles on `<body>`, and wrap `{children}` in a client `<QueryProvider>` (combining React Query + Framer Motion `MotionConfig reducedMotion="user"`).
-- **Current Implementation**: `RootLayout` (`IBM_Plex_Sans` + `IBM_Plex_Mono`, `bg-slate-50 text-slate-900`, `<QueryProvider>`).
+### 4.1 Responsive Toolbar & Viewport-Constrained Custom Dropdowns
+- **Rule**: Never use native `<select>` for complex mobile filters (native popovers overflow narrow screens). Use custom React button + `role="listbox"` popovers with outside-click and `Escape` dismissal.
+- **Row 1**: `flex items-center gap-2.5` with Search input (`flex-1 min-w-0` — **no** `max-w-xs` cap so it fills available row width) + List/Grid toggle (`shrink-0`).
+- **Filter Strategy**:
+  - **Mobile (`< sm`)**: Single unified grouped dropdown (`w-full`, merging `By Category` + `By Status`).
+  - **Tablet & Laptop (`sm+`)**: Split into independent inline dropdowns (`sm:w-40 lg:w-44` + `sm:w-32 lg:w-36`) allowing combined multi-axis filtering.
 
-### 3.2 Split-Screen Authentication / Portal Landing (`src/app/page.tsx`)
-- **Pattern**:
-  - **Top Institutional Header**: Brand badge + Portal title + concise status pills.
-  - **Left Column (`lg:col-span-7`)**: Value proposition + **Interactive Capability Cards** (`motion.button` grid with staggered reveal, hover lift, shared `layoutId` active underline bar, and an `AnimatePresence` detail panel updating dynamically on click).
-  - **Right Column (`lg:col-span-5`)**: Clean authentication card with email/password inputs, `Eye`/`EyeOff` visibility toggle, inline error banner, and optional demo-account quick-fill buttons for staging/review.
-- **Current Implementation (`OfficerLoginPage`)**:
-  - Exclusively for Municipality Officers (`POST /api/auth/login` -> redirects to `/dashboard`).
-  - 3 interactive capability cards: `Property & Shop Ledger`, `WhatsApp Citizen Pay`, and `Receipts & Cloudinary`.
+### 4.2 Responsive Data Views, Date Lifecycle & Pagination
+- **List Mode**: Mobile cards (`space-y-3 md:hidden`) + Desktop `overflow-x-auto` table (`hidden md:block`, `rounded-2xl border border-slate-200 bg-white shadow-xs`) with sortable `ArrowUpDown` headers.
+- **Grid Mode**: `grid gap-4 md:grid-cols-2` cards.
+- **Clean Date Organization**: Surface `Due Date` (with live urgency badges: `Overdue by X days`, `Due today`, `Due in X days`, `Settled`), `Settled On` (`paidAt` for paid items), `Issued` (`createdAt`), and `Updated` (`updatedAt`) in a compact structured strip.
+- **Pagination (`src/components/Pagination.tsx`)**: Returns `null` when `total === 0`; shows `Showing X–Y of Z records` and `Prev` / `Page X / Y` / `Next`.
 
-### 3.3 Command Center / Admin Dashboard Shell (`src/app/dashboard/page.tsx`)
-- **Pattern**:
-  - **Collapsible + Hover-to-Expand Sticky In-Flow Desktop Sidebar (`lg:flex`)**:
-    - Width toggles between `268px` (expanded) and `76px` (collapsed) via an edge chevron button (`ChevronLeft` / `ChevronRight`).
-    - When collapsed, hovering smoothly expands the sidebar **in-flow** (`sticky top-0 shrink-0`) so main content adjusts beside it with zero overlapping headings or cards, and auto-syncs the chevron state.
-    - **Adaptive Content Width & Padding**: When the sidebar is closed/collapsed on tablet & laptop (`!isSidebarExpanded`), the sticky top bar and `<main>` workspace expand full-width (`max-w-none`) with tighter horizontal padding (`sm:px-3.5 lg:px-4` vs `mx-auto max-w-7xl sm:px-6 lg:px-8` when expanded).
-    - Navigation items use subtle tint hover states, icon micro-scaling, and floating tooltips when collapsed.
-    - Footer contains a clickable **User Profile Card** (navigating to `/dashboard/profile`) and a **Sign Out** button.
-  - **Mobile / Tablet Slide-Over Drawer (`< lg`)**: Off-canvas navigation triggered from the top bar menu button.
-  - **Responsive Sticky Top Bar**:
-    - **Mobile (`< md`)**: Compact single-row header (Menu button + Title + icon-only `Refresh` & `Logout` buttons) above a balanced `grid-cols-2` primary action bar.
-    - **Tablet & Desktop (`md+`)**: Clean single-row header with Title on the left and right-aligned action buttons (`WhatsApp Simulator`, `Add Tax`, `Refresh`, `Logout`).
-  - **Clickable KPI Summary Strip (`grid-cols-2 xl:grid-cols-4`)**:
-    - Scoped to the primary Overview/Analytics tab only (keeps data-entry/table tabs uncluttered).
-    - Every KPI card is a clickable button that navigates or applies pre-filtered drill-downs.
-    - Uses proper singular/plural helper text (e.g., `1 unpaid bill` vs `2 unpaid bills`, never `bill(s)`).
-- **Current Implementation (`OfficerDashboardPage`)**:
-  - Protected by JWT middleware (`src/middleware.ts`).
-  - 5 Command Modules: `Data Analytics`, `Tax Assessments`, `Property & Shops`, `Receipts & Invoices`, `Cloudinary Vault`.
-  - 4 Clickable KPI Cards on `Data Analytics`: `Pending / Overdue`, `Revenue Collected`, `WhatsApp Paid`, `Total Tax Bills`.
+### 4.3 High-Contrast Analytics & Drill-Down Grid (`AnalyticsOverviewTab` + `AnalyticsPieChart`)
+- **Row 1 (`lg:grid-cols-12`)**:
+  - `lg:col-span-5`: Overall rate `%` + progress bar + 2×2 clickable ledger cards (`Total Billed`, `Collected`, `Pending Dues`, `Overdue Arrears`) + Channel split rows.
+  - `lg:col-span-7`: Category recovery progress bars with `%` pills and one-click drill-down.
+- **Row 2 (`lg:grid-cols-2`)**: Two `AnalyticsPieChart` SVG donut charts (`180×180`, `radius=72`, interactive hover/focus stroke expansion, center metric, keyboard-focusable legend).
+- **Row 3 (`lg:grid-cols-12`)**: Clickable entity/ward summary table (`col-span-6`) + Priority Follow-Up cards (`col-span-6`) with `Broadcast Overdue`, `Send Reminder`, `Inspect`, and `Collect` actions.
 
-### 3.4 Operator / User Profile Page (`src/app/dashboard/profile/page.tsx`)
-- **Pattern**: Dedicated protected route linked from the sidebar user card. Includes sticky back-navigation bar, identity hero card (avatar, name, active status badge, role/ID, jurisdiction, and primary dashboard CTA), and a 2-column details grid (**Account & Jurisdiction** + **Role Permissions & Session Security**).
-- **Current Implementation (`OfficerProfilePage`)**: Backed by `GET /api/auth/me`, displaying `ADMIN` / `TAX_COLLECTOR` permissions and HTTP-only JWT session status.
+### 4.4 Draggable & Minimisable Floating Drawer (`WhatsAppBotWidget.tsx` Pattern)
+- **Mobile (`< 640px`)**: Full-screen `inset-0 h-[100dvh] w-full` with drag disabled.
+- **Tablet & Laptop (`>= 640px`)**: Floating `sm:h-[580px] sm:w-[400px]` window, header-initiated drag (`useDragControls` + unconditionally mounted `dragConstraintsRef`), and `Minimise` / `Restore` (`Minus` <-> `Maximize2`, `sm:w-[340px]`).
+- **Header & Coordination**: Red `LIVE` pill (`bg-red-600 text-white`), `min-w-0 flex-1` text so buttons never clip, cache-busted `Refresh` (`cache: "no-store"`), `refreshTrigger` prop for external sync, and auto-closes when primary modals open.
 
-### 3.5 Branded 404 Error Page (`src/app/not-found.tsx`)
-- **Pattern**: Centered `max-w-md` card with brand icon, monospace `HTTP 404` status label, clear heading, and safe return link to `/`.
+### 4.5 Smooth Shimmer Skeleton Loaders (`src/components/Skeleton.tsx`)
+Always match the real layout geometry using `.skeleton-shimmer`:
+- `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton` (adapts to `viewMode: "list" | "grid"`), `ProfilePageSkeleton`, `CollectorsPageSkeleton`, `VaultListSkeleton`, and chat shimmer bubbles.
+
+### 4.6 Multi-Language i18n, Modals & Floating Toast
+- **i18n Pattern**: Default `"en"`; header language dropdown updates `DASHBOARD_TEXT[lang]` across sidebar, header, KPIs, analytics, toolbars, and syncs with the floating assistant. When persisting non-ASCII scripts to legacy DB encodings, encode as `\uXXXX` in JSON metadata and decode on render.
+- **Modals**: Accessible `role="dialog" aria-modal="true"` with `backdrop-blur-xs`; printable modal (`InvoiceModal`) uses `z-[60]` and `#printable-invoice-card`.
+- **Viewport-Pinned Toast**: `fixed bottom-5 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2` so action confirmations remain visible regardless of scroll position.
 
 ---
 
-## 4. Reusable UI Component Patterns & Contracts
-
-### 4.1 Custom Viewport-Constrained Dropdown & Responsive Toolbar (`src/app/dashboard/page.tsx`)
-- **Problem Solved**: Native `<select>` menus on mobile viewports ignore container widths and overflow off-screen.
-- **Reusable Pattern**:
-  - **Row 1 (Mobile & Desktop)**: `flex items-center gap-2.5` with Search input (`flex-1 min-w-0`) expanding cleanly to fill available width alongside the List/Grid view toggle (`shrink-0`).
-  - **Responsive Filter Strategy**:
-    - **Mobile (`< sm`)**: A single unified custom React dropdown (`w-full`, merging `By Category` and `By Status` sections) sits cleanly on Row 2.
-    - **Tablet & Laptop (`sm+`)**: Splits into two independent custom React dropdowns (**All Categories** + **All Statuses**) inline between the expanding search bar and view toggle, allowing combined category + status filtering.
-  - **Popover Styling**: Styled with `.liquid-glass` (`bg-white/95`) with outside-click and `Escape` key dismissal.
-
-### 4.2 Responsive Data Display Pattern (`src/app/dashboard/page.tsx` + `Pagination.tsx`)
-- **Mobile (`md:hidden`)**: Stacked high-contrast summary cards with clear action buttons.
-- **Desktop (`hidden md:block`)**: `overflow-x-auto` table wrapper with `min-w-[...]` and `.tabular-nums` alignment.
-- **`Pagination` (`src/components/Pagination.tsx`)**: Props `page`, `totalPages`, `total`, `limit`, `onPageChange`. Returns `null` when `total === 0`; renders `Showing X–Y of Z records` and `Prev` / `Page X / Y` / `Next`.
-
-### 4.3 High-Contrast Analytics & Drill-Down Grid (`AnalyticsOverviewTab.tsx` + `AnalyticsPieChart.tsx`)
-- **Pattern**:
-  - **Loading State**: 2-column `animate-pulse` skeleton cards.
-  - **Row 1 (`lg:grid-cols-12`)**:
-    - Left (`col-span-5`): Overall completion/collection rate progress bar, 2×2 clickable ledger breakdown cards (`Total Billed`, `Collected`, `Pending Dues`, `Overdue Arrears`), and channel split summary.
-    - Right (`col-span-7`): Category recovery cards with progress bars, `%` badges, and one-click drill-down (`onDrillDownTaxes`) into the filtered table view.
-  - **Row 2 (`lg:grid-cols-2`)**: Interactive SVG Donut Charts (`AnalyticsPieChart.tsx` — `180×180` SVG ring, hover/focus stroke expansion, center metric overlay, keyboard-focusable legend buttons).
-  - **Row 3 (`lg:grid-cols-12`)**: Entity/Ward performance summary table (`col-span-6`, clickable rows) + Priority Follow-Up actionable cards (`col-span-6`, inspect + quick-action buttons).
-
-### 4.4 Draggable & Minimisable Floating Assistant / Simulator Drawer (`WhatsAppBotWidget.tsx`)
-- **Pattern** (reusable for any live chat widget, AI copilot, or simulator):
-  - **Mobile (`< 640px`)**: Opens full-screen (`inset-0 h-[100dvh] w-full`) with drag disabled/reset so nothing clips.
-  - **Tablet & Laptop (`>= 640px`)**: Floating window (`sm:h-[580px] sm:w-[400px]`), header-initiated drag via Framer Motion `useDragControls` bounded by an unconditionally mounted `dragConstraintsRef`, plus a `Minimise` / `Restore` toggle (`Minus` <-> `Maximize2`, collapsing to a `sm:w-[340px]` bar).
-  - **Header Hygiene**: `min-w-0 flex-1` on titles/selectors so `Refresh` (`cache: "no-store"` + `animate-spin`) and `Close` (`X`) buttons never clip.
-  - **Modal Coordination**: Automatically closes (`onOpenChange(false)`) whenever a conflicting primary modal (e.g., `Add Tax`) is opened.
-- **Current Implementation**: `WhatsAppBotWidget` with red `LIVE` badge (`bg-red-600 text-white`), citizen phone selector, **Language Switcher (`English` default, `हिंदी (Hindi)`, `ଓଡ଼ିଆ (Odia)` via `src/lib/whatsapp-i18n.ts`)**, quick-reply chips (`Hi / Sync Citizen Dues`, `View Taxes & Dues`, `View & Pay`, `Paid Receipts & Invoices`), `View & Print Official Receipt` modal preview (`InvoiceModal` via `GET /api/whatsapp/receipt`), and live payment sync callback (`onPaymentSuccess`).
-
-### 4.5 Printable Document / Invoice Modal (`InvoiceModal.tsx`)
-- **Pattern**: Framer Motion `AnimatePresence` backdrop + spring-animated `#printable-invoice-card` (`max-w-xl`). Groups official reference IDs (`Invoice`, `Acknowledgement`, `Receipt`), channel badge, itemized breakdown, audit badge, and `.no-print` `Print / Save PDF` (`window.print()`) trigger.
-
-### 4.6 CRUD Create & Edit Modals (`EditTaxModal.tsx` & Add Tax Modal)
-- **Pattern**: Accessible `role="dialog"` (`aria-modal="true"`, `aria-labelledby`), contextual entity subtitle, numeric inputs with live-computed payable summary banner, and optimistic/query-invalidating submit.
-
-### 4.7 Categorized Media / Document Vault (`CloudinaryVaultTab.tsx`)
-- **Pattern**: 2-column layout (`lg:grid-cols-12`) pairing a drag/click upload dropzone + category selector (`col-span-5`) with a searchable/categorized asset list featuring file size, uploader attribution, one-click `Copy URL` feedback, and external preview link (`col-span-7`).
-
-### 4.8 Optional 3D / WebGL Components (`CivicScene3D.tsx`, `FinancialLedgerGrid.tsx`)
-- **Pattern**: Self-contained Three.js `useEffect` canvas wrappers with `ResizeObserver` / window resize handling, pointer parallax, and strict `cancelAnimationFrame` + `renderer.dispose()` cleanup on unmount.
-
----
-
-## 5. State, Data Fetching & TypeScript Contracts
-
-- **Query Configuration (`src/components/QueryProvider.tsx`)**: Global `QueryClient` with `staleTime: 2500`, `retry: 1`, `refetchOnWindowFocus: true`, paired with `MotionConfig reducedMotion="user"`.
-- **Polling & Sync**: Active financial/invoice views poll (`4000ms` interval) and invalidate shared query keys immediately after counter payments, WhatsApp simulator payments, or assessment edits.
-- **Data Contracts (`src/app/dashboard/types.ts`)**: Centralized interfaces (`OfficerProfile`, `CitizenInfo`, `PropertyInfo`, `TaxRecordItem`, `InvoiceRecord`, `PaginationMeta`, `AnalyticsData`) shared across tabs and modals.
+## 5. Quality & Accessibility Checklist (Mandatory for Any Project)
+1. Contrast `>= 4.5:1` for all body text and badges; `tabular-nums` on all numbers/IDs/dates.
+2. Visible `focus-visible:ring-2 focus-visible:ring-emerald-600` on all interactive controls.
+3. No horizontal overflow at `375px`, `768px`, `1024px`, or `1440px`.
+4. All fetches driving live dashboards use `{ cache: "no-store" }` and abort/guard stale responses on rapid switches.
+5. `npx tsc --noEmit` passes with exit code `0`.
 
 ---
 
@@ -181,32 +235,33 @@ Use semantic CSS variables so future themes (e.g., Navy Gov, Slate FinTech, Teal
 
 | File | Exported Component / Role |
 |---|---|
-| `src/app/globals.css` | Design tokens, `.liquid-glass`, `.tabular-nums`, smooth scrolling, A4 print styles |
+| `src/app/globals.css` | Design tokens, `.skeleton-shimmer`, `.tabular-nums`, smooth scrolling, A4 print styles |
 | `src/app/layout.tsx` | `RootLayout` (Fonts & `QueryProvider`) |
 | `src/app/page.tsx` | `OfficerLoginPage` (Split-screen portal & interactive capability cards) |
 | `src/app/not-found.tsx` | `NotFound` (Branded 404 page) |
 | `src/app/dashboard/page.tsx` | `OfficerDashboardPage` (Shell, sidebar, top bar, KPI strip, Taxes/Properties/Invoices tabs, Add Tax modal) |
 | `src/app/dashboard/profile/page.tsx` | `OfficerProfilePage` (Officer profile & role permissions) |
-| `src/app/dashboard/collectors/page.tsx` | `TaxCollectorsAdminPage` (Admin-only Tax Collector registration & ward assignment) |
-| `src/app/dashboard/_components/AnalyticsOverviewTab.tsx` | `AnalyticsOverviewTab` (High-contrast analytics & drill-down grid) |
+| `src/app/dashboard/collectors/page.tsx` | `TaxCollectorsAdminPage` (Admin-only Tax Collector registration, password reset, deletion & ward assignment) |
+| `src/app/dashboard/users/page.tsx` | `WardUsersPage` (Admin & multi-ward Tax Collector Ward User delegation & ward assignment) |
+| `src/app/dashboard/_components/AnalyticsOverviewTab.tsx` | `AnalyticsOverviewTab` (High-contrast analytics, drill-downs & overdue reminder broadcast) |
 | `src/app/dashboard/_components/CloudinaryVaultTab.tsx` | `CloudinaryVaultTab` (Media upload & archive vault) |
 | `src/app/dashboard/_components/EditTaxModal.tsx` | `EditTaxModal` (Assessment update modal) |
 | `src/app/dashboard/types.ts` | Shared TypeScript UI data contracts |
+| `src/components/DashboardSidebarShell.tsx` | `DashboardSidebarShell` (Shared collapsible sidebar, mobile drawer & sticky top bar) |
+| `src/components/Skeleton.tsx` | `Skeleton`, `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton`, `ProfilePageSkeleton`, `CollectorsPageSkeleton`, `VaultListSkeleton` |
 | `src/components/AnalyticsPieChart.tsx` | `AnalyticsPieChart` (Interactive SVG donut chart) |
 | `src/components/InvoiceModal.tsx` | `InvoiceModal` (Printable A4 receipt modal) |
-| `src/components/WhatsAppBotWidget.tsx` | `WhatsAppBotWidget` (Draggable/minimisable citizen simulator) |
-| `src/components/DashboardSidebarShell.tsx` | `DashboardSidebarShell` (Shared collapsible sidebar, mobile drawer, and sticky top bar for `/dashboard/profile` and `/dashboard/collectors`) |
+| `src/components/WhatsAppBotWidget.tsx` | `WhatsAppBotWidget` (Draggable/minimisable trilingual citizen simulator) |
 | `src/components/Pagination.tsx` | `Pagination` (Reusable list/table pager) |
-| `src/components/Skeleton.tsx` | `Skeleton`, `DashboardShellSkeleton`, `AnalyticsSkeleton`, `ResponsiveListTableSkeleton`, `ProfilePageSkeleton`, `CollectorsPageSkeleton`, `VaultListSkeleton` (Smooth shimmer loaders) |
 | `src/components/QueryProvider.tsx` | `QueryProvider` (React Query + `MotionConfig`) |
-| `src/components/CivicScene3D.tsx` | `CivicScene3D` (3D ward status scene) |
-| `src/components/FinancialLedgerGrid.tsx` | `FinancialLedgerGrid` (3D animated ledger grid) |
+| `src/lib/dashboard-i18n.ts` | `DASHBOARD_TEXT` (English, Hindi, Odia dashboard translations) |
+| `src/lib/whatsapp-i18n.ts` | `WHATSAPP_UI_TEXT` & ASCII-safe Unicode helpers |
 
 ---
 
 ## 7. Maintenance Workflow
 
-Any UI change in `src/app/**`, `src/components/**`, `src/app/globals.css`, or `design-system/**` is governed by [`.agent/rules/ui-documentation.md`](../.agent/rules/ui-documentation.md), which requires keeping this blueprint accurate and appending a summary row to Section 8.
+Any UI change in `src/app/**`, `src/components/**`, `src/app/globals.css`, or `design-system/**` is governed by [`.agent/rules/ui-documentation.md`](../.agent/rules/ui-documentation.md), which requires keeping this specification accurate and appending a summary row to Section 8.
 
 ---
 
@@ -215,31 +270,23 @@ Any UI change in `src/app/**`, `src/components/**`, `src/app/globals.css`, or `d
 | Date | Scope / Files Changed | Summary of UI Update |
 |---|---|---|
 | 2026-12-08 | Initial baseline (`UI_DOCUMENTATION.md`) | Documented complete CivicTax UI architecture, design tokens, routes (`/`, `/dashboard`, `404`), all shared & dashboard components, props, modals, and styling contracts. |
-| 2026-12-08 | `src/app/dashboard/page.tsx` | Refined Sticky Top Bar header layout: removed awkward `truncate` clipping, balanced mobile (`< md`) top-right `Refresh` + `Logout` icons and `grid-cols-2` primary action bar, and removed mobile officer pill and redundant subtitle. |
-| 2026-12-08 | `src/app/dashboard/page.tsx` | Built collapsible + hover-to-expand sticky in-flow desktop sidebar (`268px` / `76px`) synced with the chevron toggle, emerald hover micro-interactions, and collapsed tooltips. |
-| 2026-12-08 | `src/components/WhatsAppBotWidget.tsx`, `src/app/api/whatsapp/chat/route.ts`, `src/app/dashboard/page.tsx` | Made WhatsApp Simulator full-screen on mobile (`100dvh`, drag disabled), draggable & minimisable (`Minus` <-> `Maximize2`) on tablet/laptop, styled `LIVE` badge red, fixed `Refresh` (`cache: "no-store"`), removed `Submit Enquiry` chip, and auto-closed simulator when opening `Add Tax`. |
-| 2026-12-08 | `src/app/dashboard/_components/AnalyticsOverviewTab.tsx`, `CloudinaryVaultTab.tsx` | Upgraded Data Analytics to a high-contrast grid with 2×2 clickable ledger breakdown and one-click drill-downs; removed static Cloudinary status pill. |
-| 2026-12-08 | `src/app/dashboard/page.tsx`, `src/app/dashboard/profile/page.tsx` | Removed `WhatsApp & Enquiries` tab, scoped 4 clickable KPI cards (`Pending / Overdue`, `Revenue Collected`, `WhatsApp Paid`, `Total Tax Bills`) exclusively to `Data Analytics` with proper singular/plural text, and added clickable `/dashboard/profile` page. |
-| 2026-12-08 | `src/app/dashboard/page.tsx`, `src/app/globals.css` | Aligned Search + List/Grid toggle on the same row on mobile, merged Category & Status filters into a viewport-constrained custom React dropdown, and enabled global smooth scrolling + `.liquid-glass` utilities. |
-| 2026-12-09 | `src/app/page.tsx` | Removed `PostgreSQL ACID Ledger...` badge and 3D telemetry card; made the 3 capability cards interactive with restrained government-grade Framer Motion animations (`layoutId` active bar & `AnimatePresence` detail panel). |
-| 2026-12-09 | `UI_DOCUMENTATION.md` | Generalized `UI_DOCUMENTATION.md` into a portable, reusable UI Architecture & Design System Blueprint for future website projects while preserving all current project UI specifications and change history. |
-| 2026-12-09 | `src/app/dashboard/page.tsx` | Expanded the `Tax Assessments` search bar (`flex-1` without `sm:max-w-xs`) to fill available toolbar width, and split `All Categories` and `All Statuses` into two independent custom dropdowns on tablet & laptop (`sm+`) while retaining the merged dropdown on mobile (`< sm`). |
-| 2026-12-09 | `src/app/dashboard/page.tsx` | Decreased left/right horizontal padding (`sm:px-3.5 lg:px-4`) and removed `max-w-7xl` constraint across the dashboard header and all tab views when the sidebar is closed/collapsed on tablet & laptop. |
-| 2026-12-09 | `src/app/dashboard/page.tsx` | Expanded `Property & Shops` and `Receipts & Invoices` search bars (`flex-1` without `sm:max-w-xs`) to cleanly fill available toolbar row width across all viewports. |
-| 2026-12-09 | `src/components/WhatsAppBotWidget.tsx`, `src/lib/whatsapp-bot.ts`, `src/lib/pdf-receipt.ts`, `src/app/api/whatsapp/receipt/route.ts` | Added official A4 PDF download buttons (`Download Official Receipt (PDF)`) inside WhatsApp post-payment invoice cards and `Paid Receipts & Invoices` history cards, backed by `GET /api/whatsapp/receipt`. |
-| 2026-12-09 | `src/components/WhatsAppBotWidget.tsx`, `src/components/InvoiceModal.tsx`, `src/app/api/whatsapp/receipt/route.ts` | Switched WhatsApp receipt buttons to **View & Print Official Receipt**, opening `InvoiceModal` (`z-[60]`) with A4 print/Save-as-PDF preview instead of direct file download. |
-| 2026-12-09 | `src/components/WhatsAppBotWidget.tsx`, `src/lib/whatsapp-bot.ts`, `src/app/api/enquiries` | Removed the `Submit Enquiry` quick-reply option, enquiry chat flows, and `/api/enquiries` API routes from the WhatsApp Simulator and project. |
-| 2026-12-09 | `src/lib/whatsapp-i18n.ts`, `src/lib/whatsapp-bot.ts`, `src/app/api/whatsapp/chat/route.ts`, `src/components/WhatsAppBotWidget.tsx` | Added multi-language support (**English** default, **Hindi**, **Odia**) to the WhatsApp Chatbot with a header language switcher and localized chats, quick replies, status badges, and simulator info. |
-| 2026-12-09 | `src/app/dashboard/page.tsx` | Fixed the dashboard `Refresh` button to bypass HTTP cache (`cache: "no-store"`), force-refetch active queries (`refetchQueries`), and display spin + `"Refreshing..."` feedback. |
-| 2026-12-09 | `src/app/api/whatsapp/reminder/route.ts`, `src/app/dashboard/_components/AnalyticsOverviewTab.tsx`, `src/app/dashboard/page.tsx`, `src/components/WhatsAppBotWidget.tsx` | Added **WhatsApp Overdue Reminder Broadcast**: `Send Reminder` / `Remind` buttons on priority follow-ups & unpaid tax assessments plus `Broadcast Overdue` to push official trilingual (`en`/`hi`/`or`) overdue notices directly into citizens' WhatsApp chats with a `View in WhatsApp` toast action. |
-| 2026-12-09 | `src/lib/dashboard-i18n.ts`, `src/app/dashboard/page.tsx`, `src/app/dashboard/_components/AnalyticsOverviewTab.tsx`, `src/components/WhatsAppBotWidget.tsx` | Added a **Dashboard Language Dropdown** (`English` default, `हिंदी (Hindi)`, `ଓଡ଼ିଆ (Odia)`) positioned between the command center heading and the `WhatsApp Simulator` button, translating the full dashboard (sidebar, header, KPIs, analytics, tabs) and syncing with `WhatsAppBotWidget`. |
-| 2026-12-09 | `src/app/globals.css`, `src/components/Skeleton.tsx`, `src/app/dashboard/page.tsx`, `src/app/dashboard/profile/page.tsx`, `AnalyticsOverviewTab.tsx`, `CloudinaryVaultTab.tsx`, `WhatsAppBotWidget.tsx` | Added responsive smooth shimmer skeleton loaders (`.skeleton-shimmer`) across the dashboard shell, KPI cards, analytics charts/tables, Tax Assessments, Property & Shops, Receipts & Invoices, Officer Profile, Cloudinary Vault, and WhatsApp Simulator chat history. |
-| 2026-12-09 | `src/app/dashboard/collectors/page.tsx`, `src/app/api/officers/route.ts`, `src/app/api/officers/[id]/route.ts`, `src/app/dashboard/page.tsx` | Added Admin-only **Tax Collector Management** page (`/dashboard/collectors`) to register new tax collectors, assign single or multiple wards (`WardMultiSelector`), and edit collector names, ward assignments, and active status, with a `Tax Collectors` sidebar link for `ADMIN` officers. |
-| 2026-12-09 | `src/components/Skeleton.tsx`, `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/profile/page.tsx` | Added `CollectorsPageSkeleton` (3-card summary strip, search toolbar, responsive mobile cards & desktop table) to `/dashboard/collectors` alongside `ProfilePageSkeleton` on `/dashboard/profile`. |
-| 2026-12-09 | `src/app/api/officers/[id]/route.ts`, `src/app/dashboard/collectors/page.tsx` | Added Admin password reset/update in the Edit Tax Collector modal (`PATCH`) and confirmed collector registration deletion (`DELETE` with `Confirm Delete` modal preserving historical payments/invoices). |
-| 2026-12-09 | `src/app/dashboard/types.ts`, `src/app/dashboard/page.tsx` | Surfaced `dueDate` (with sortable `Due & Dates` column and live `Overdue by X days` / `Due in X days` urgency badges), `createdAt` (Issued), `updatedAt` (Last Updated), and `payment.paidAt` (Settled Date) cleanly across Mobile Cards, Desktop Table, and Grid Cards in `Tax Assessments`. |
-| 2026-12-09 | `src/app/dashboard/page.tsx`, `src/components/WhatsAppBotWidget.tsx` | Made the `Send Reminder` / `Broadcast Overdue` confirmation banner a viewport-pinned floating toast (`fixed bottom-5`) so it stays visible while scrolled down to Priority Follow-Ups, and added `refreshTrigger` so an open WhatsApp Simulator reloads immediately when a reminder is sent. |
-| 2026-12-09 | `src/lib/ward-scope.ts`, `src/app/api/*`, `src/app/dashboard/page.tsx` | Enforced **Admin vs. Tax Collector Ward Hierarchy**: `ADMIN` sees all wards, while `TAX_COLLECTOR` sees and operates exclusively on data, analytics, properties, invoices, reminders, and counter collections for their assigned ward(s), with a `Ward:` scope pill in the header. |
-| 2026-12-09 | `src/components/DashboardSidebarShell.tsx`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/page.tsx` | Added the shared collapsible + hover-to-expand sidebar and mobile drawer to both `/dashboard/profile` and `/dashboard/collectors`, removed `Back to Dashboard` buttons, and wired `/dashboard?tab=...` navigation. |
-| 2026-12-09 | `src/app/dashboard/page.tsx`, `src/components/DashboardSidebarShell.tsx` | Fixed multi-ward overflow in the desktop sidebar, mobile/tablet drawer profile cards (`min-w-0 flex-1` + `break-words`), and header `Ward:` pill (`truncate`) across mobile, tablet, and laptop viewports. |
-| 2026-12-09 | `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/profile/page.tsx`, `src/app/api/officers/route.ts` | Removed unused `AUDITOR` role fields and dropdown options so the portal cleanly focuses on `ADMIN` and `TAX_COLLECTOR` roles. |
+| 2026-12-08 | `src/app/dashboard/page.tsx`, `WhatsAppBotWidget.tsx` | Refined mobile & desktop top bar, built collapsible + hover-to-expand in-flow sidebar, and made WhatsApp Simulator full-screen on mobile (`100dvh`) and draggable/minimisable on `sm+`. |
+| 2026-12-08 | `AnalyticsOverviewTab.tsx`, `profile/page.tsx`, `globals.css` | Upgraded Data Analytics to high-contrast drill-down grid, added `/dashboard/profile`, scoped 4 clickable KPI cards to Analytics, enabled smooth scrolling, and merged/custom-styled mobile filters. |
+| 2026-12-09 | `src/app/page.tsx`, `UI_DOCUMENTATION.md` | Made login capability cards interactive (`layoutId` + `AnimatePresence`), split `All Categories` and `All Statuses` on `sm+`, expanded search bars, and tightened collapsed-sidebar padding. |
+| 2026-12-09 | `WhatsAppBotWidget.tsx`, `InvoiceModal.tsx`, `whatsapp-bot.ts`, `whatsapp-i18n.ts` | Added `View & Print Official Receipt` modal flow (`z-[60]`), removed `Submit Enquiry`, added English/Hindi/Odia switcher, and fixed stale citizen-switch race conditions. |
+| 2026-12-09 | `Skeleton.tsx`, `collectors/page.tsx`, `DashboardSidebarShell.tsx`, `dashboard-i18n.ts`, `ward-scope.ts` | Added smooth shimmer skeletons across all pages/tables/cards, Dashboard Language Dropdown, WhatsApp Overdue Reminder Broadcast + floating toast, Admin Tax Collector Management (`/dashboard/collectors`) with password reset & deletion, ward hierarchy scoping, `Due & Dates` urgency columns, and shared `DashboardSidebarShell`. |
+| 2026-12-09 | `collectors/page.tsx`, `profile/page.tsx`, `officers/route.ts` | Removed unused `AUDITOR` role fields and dropdown options so the portal cleanly focuses on `ADMIN` and `TAX_COLLECTOR` roles. |
+| 2026-12-10 | `UI_DOCUMENTATION.md` | Upgraded `UI_DOCUMENTATION.md` into a self-contained, prompt-ready UI Architecture & Design System Specification with copy-pasteable CSS tokens, exact Tailwind layout geometry, and reusable component blueprints so future website projects can replicate this UI as-is. |
+| 2026-12-10 | `prisma/schema.prisma`, `src/app/api/users/*`, `src/app/dashboard/users/page.tsx`, `DashboardSidebarShell.tsx`, `dashboard/page.tsx` | Added 3-tier **Ward User (`WARD_USER`)** hierarchy module: Admins (top) and multi-ward Tax Collectors can register, edit, password-reset, and delete `WARD_USER` accounts and assign wards from their jurisdiction; `WARD_USER`s see only their assigned ward data & analytics. |
+| 2026-12-10 | `prisma/seed.ts`, `src/app/api/officers/route.ts`, `collectors/page.tsx`, `users/page.tsx` | Seeded multi-ward collector `Rahul Verma` and 3 `WARD_USER` accounts (`Rohan Sahoo`, `Neha Mishra`, `Suman Jena`), and added Admin visibility showing how many Ward Users each Collector assigned and which ward(s) each user manages. |
+| 2026-12-10 | `src/components/DashboardSidebarShell.tsx` | Matched `DashboardSidebarShell` `<main>` container width (`max-w-7xl`) and vertical padding (`py-4 sm:py-6`) to the main dashboard pages. |
+| 2026-12-10 | `src/app/page.tsx` | Removed the 3 interactive capability cards (`Property & Shop Ledger`, `WhatsApp Citizen Pay`, `Receipts & Cloudinary`) and detail panel from the Officer Sign-In page. |
+| 2026-12-10 | `src/components/Pagination.tsx`, `src/app/page.tsx`, `src/app/dashboard/page.tsx`, `src/app/dashboard/_components/EditTaxModal.tsx`, `src/components/DashboardSidebarShell.tsx`, `src/app/dashboard/profile/page.tsx`, `src/app/dashboard/collectors/page.tsx`, `src/app/dashboard/users/page.tsx`, `src/components/WhatsAppBotWidget.tsx` | Added loading indicators (`Loader2` spinners, `Pagination` `loading` prop disabling `Prev`/`Next`, and top indeterminate progress bar during dashboard refetches) and duplicate-click/submit guards (`if (loading/isPending/refreshing/loggingOut) return;`) across login, logout, pagination, tax collection, reminder, CRUD modals, and WhatsApp simulator actions. |
+| 2026-12-10 | `src/components/LoginMatrixScene.tsx`, `src/app/page.tsx` | Added responsive Three.js `LoginMatrixScene` 15×15 interactive 3D ledger matrix to the Officer Sign-In page (`h-[240px] sm:h-[300px] lg:h-[340px]`) with responsive camera FOV/distance scaling, pointer hover/tap ripples, and WebGL fallback. |
+| 2026-12-10 | `src/components/LoginMatrixScene.tsx`, `src/app/page.tsx` | Switched `LoginMatrixScene` to a light emerald/mint green palette (`#ecfdf5`–`#10b981`) with light fog (`#f8fafc`) and positioned it as the full-bleed background of the left-side hero section with a soft white readability scrim so overlay text remains high-contrast and responsive across all devices. |
+| 2026-12-10 | `src/app/page.tsx` | Removed the top header, `3D Ward Ledger Matrix` badge, `Real-time Municipal Telemetry Grid` label, and `Move cursor or click to ripple` pill from the login page; promoted `LoginMatrixScene` to a full-viewport (`fixed inset-0`) interactive background behind the vertically centered hero copy and frosted-white login card. |
+| 2026-12-10 | `src/components/SkylineBackdrop.tsx`, `src/app/page.tsx` | Added responsive emerald-and-slate architectural `SkylineBackdrop` with horizon reflection effect layered behind the transparent WebGL `LoginMatrixScene` (`z-0` under `z-[1]`), so buildings rise cleanly above the 3D ledger tile horizon into the upper whitespace. |
+| 2026-12-10 | `src/components/LoginMatrixScene.tsx`, `src/components/SkylineBackdrop.tsx` | Expanded `LoginMatrixScene` to a `33×18` edge-to-edge tile field with raised horizon camera (`lookY: 0.35`, `z: -1.0`) so tiles cover the left/right whitespace completely, and tightened `SkylineBackdrop` building spacing with ground flush at `y=340` directly where the 3D tile surface begins. |
+| 2026-12-10 | `src/components/LoginMatrixScene.tsx`, `src/components/SkylineBackdrop.tsx` | Tightened 3D tile spacing (`0.97` pitch with `0.92` tiles), added a solid mint plaza floor mesh beneath the tiles (`#e9f7f0`), reduced horizon fog (`0.014`), and extended `SkylineBackdrop` to `h-[39vh] sm:h-[40vh]` with solid ground-floor opacity so the 3D tiles seamlessly begin below the building bases without floating. |
+| 2026-12-10 | `src/components/SkylineBackdrop.tsx`, `src/components/LoginMatrixScene.tsx` | Aligned `SkylineBackdrop` height to `h-[25.5vh]` and trimmed the plaza floor mesh edge (`z: 0.2`) so the entire building skyline sits cleanly above the horizon and the 3D tiles begin right where the ground meets the bottom of the buildings. |
+| 2026-12-10 | `src/components/LoginMatrixScene.tsx` | Reduced tile count to `25×16` (`400` tiles) and increased spacing to `1.38` pitch with `1.06` tile size (`0.32` unit gap) while preserving full edge-to-edge horizon coverage. |

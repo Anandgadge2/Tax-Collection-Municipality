@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ProfilePageSkeleton } from "@/components/Skeleton";
 import DashboardSidebarShell from "@/components/DashboardSidebarShell";
@@ -14,6 +15,7 @@ import {
   MapPin,
   ShieldCheck,
   UserCheck,
+  Loader2,
 } from "lucide-react";
 import { OfficerProfile } from "../types";
 
@@ -22,10 +24,12 @@ type OfficerMeProfile = OfficerProfile & { isActive?: boolean };
 const ROLE_DESCRIPTION: Record<string, string> = {
   ADMIN: "Full municipal ledger, ward oversight, officer & vault administration",
   TAX_COLLECTOR: "Counter tax collection, assessment updates & receipt issuance",
+  WARD_USER: "Ward-level tax collection & assessment viewing for assigned ward(s)",
 };
 
 export default function OfficerProfilePage() {
   const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ["officer-me"],
@@ -42,8 +46,14 @@ export default function OfficerProfilePage() {
   });
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/");
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const rawMe = meQuery.data as
@@ -65,10 +75,17 @@ export default function OfficerProfilePage() {
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+          disabled={loggingOut}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Sign Out</span>
+          {loggingOut ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span className="hidden sm:inline">
+            {loggingOut ? "Signing out..." : "Sign Out"}
+          </span>
         </button>
       }
     >

@@ -55,6 +55,9 @@ export async function GET(req: Request) {
 
   const [officers, propWards] = await Promise.all([
     prisma.officer.findMany({
+      where: {
+        role: { in: [OfficerRole.ADMIN, OfficerRole.TAX_COLLECTOR] },
+      },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -67,6 +70,17 @@ export async function GET(req: Request) {
         createdAt: true,
         _count: {
           select: { collections: true },
+        },
+        subordinateUsers: {
+          where: { role: OfficerRole.WARD_USER },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            employeeId: true,
+            name: true,
+            wardAssigned: true,
+            isActive: true,
+          },
         },
       },
     }),
@@ -192,6 +206,17 @@ export async function POST(req: Request) {
         createdAt: true,
         _count: {
           select: { collections: true },
+        },
+        subordinateUsers: {
+          where: { role: OfficerRole.WARD_USER },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            employeeId: true,
+            name: true,
+            wardAssigned: true,
+            isActive: true,
+          },
         },
       },
     });

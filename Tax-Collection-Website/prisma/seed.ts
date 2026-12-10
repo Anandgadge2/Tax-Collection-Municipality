@@ -30,7 +30,7 @@ async function main() {
     },
   });
 
-  await prisma.officer.upsert({
+  const collectorMeera = await prisma.officer.upsert({
     where: { email: "collector.meera@municipality.gov" },
     update: {},
     create: {
@@ -40,6 +40,66 @@ async function main() {
       passwordHash: officerPass,
       role: OfficerRole.TAX_COLLECTOR,
       wardAssigned: "Ward-07",
+      isActive: true,
+    },
+  });
+
+  const collectorRahul = await prisma.officer.upsert({
+    where: { email: "collector.rahul@municipality.gov" },
+    update: {},
+    create: {
+      employeeId: "EMP-MUN-205",
+      name: "Rahul Verma",
+      email: "collector.rahul@municipality.gov",
+      passwordHash: officerPass,
+      role: OfficerRole.TAX_COLLECTOR,
+      wardAssigned: "Ward-01, Ward-02, Ward-04, Ward-05",
+      isActive: true,
+    },
+  });
+
+  // 1b. Seed Ward Users (Lower tier, delegated by Collectors/Admin)
+  await prisma.officer.upsert({
+    where: { email: "user.rohan@municipality.gov" },
+    update: {},
+    create: {
+      employeeId: "USR-MUN-301",
+      name: "Rohan Sahoo",
+      email: "user.rohan@municipality.gov",
+      passwordHash: officerPass,
+      role: OfficerRole.WARD_USER,
+      wardAssigned: "Ward-01, Ward-02",
+      createdByOfficerId: collectorRahul.id,
+      isActive: true,
+    },
+  });
+
+  await prisma.officer.upsert({
+    where: { email: "user.neha@municipality.gov" },
+    update: {},
+    create: {
+      employeeId: "USR-MUN-302",
+      name: "Neha Mishra",
+      email: "user.neha@municipality.gov",
+      passwordHash: officerPass,
+      role: OfficerRole.WARD_USER,
+      wardAssigned: "Ward-04, Ward-05",
+      createdByOfficerId: collectorRahul.id,
+      isActive: true,
+    },
+  });
+
+  await prisma.officer.upsert({
+    where: { email: "user.suman@municipality.gov" },
+    update: {},
+    create: {
+      employeeId: "USR-MUN-303",
+      name: "Suman Jena",
+      email: "user.suman@municipality.gov",
+      passwordHash: officerPass,
+      role: OfficerRole.WARD_USER,
+      wardAssigned: "Ward-07",
+      createdByOfficerId: collectorMeera.id,
       isActive: true,
     },
   });

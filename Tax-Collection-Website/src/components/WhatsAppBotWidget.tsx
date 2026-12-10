@@ -16,6 +16,7 @@ import {
   Maximize2,
   Printer,
   Globe,
+  Loader2,
 } from "lucide-react";
 import InvoiceModal, { InvoiceModalData } from "./InvoiceModal";
 import {
@@ -273,6 +274,7 @@ export default function WhatsAppBotWidget({
   };
 
   const handleRefreshSimulator = async () => {
+    if (refreshing) return;
     setRefreshing(true);
     try {
       await Promise.all([
@@ -806,9 +808,13 @@ export default function WhatsAppBotWidget({
                     type="submit"
                     aria-label="Send WhatsApp message"
                     disabled={loading || !input.trim()}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:opacity-40"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Send className="h-4 w-4" aria-hidden="true" />
+                    {loading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Send className="h-4 w-4" aria-hidden="true" />
+                    )}
                   </button>
                 </form>
               </>
