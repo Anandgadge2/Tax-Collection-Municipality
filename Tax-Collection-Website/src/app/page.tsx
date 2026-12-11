@@ -25,6 +25,37 @@ const LoginMatrixScene = dynamic(
   }
 );
 
+const DEMO_COLLECTORS = [
+  {
+    name: "Meera Kulkarni",
+    email: "collector.meera@municipality.gov",
+    wards: "Ward-07",
+  },
+  {
+    name: "Rahul Verma",
+    email: "collector.rahul@municipality.gov",
+    wards: "Ward-01, Ward-02, Ward-04, Ward-05",
+  },
+];
+
+const DEMO_WARD_USERS = [
+  {
+    name: "Rohan Sahoo",
+    email: "user.rohan@municipality.gov",
+    wards: "Ward-01, Ward-02",
+  },
+  {
+    name: "Neha Mishra",
+    email: "user.neha@municipality.gov",
+    wards: "Ward-04, Ward-05",
+  },
+  {
+    name: "Suman Jena",
+    email: "user.suman@municipality.gov",
+    wards: "Ward-07",
+  },
+];
+
 export default function OfficerLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("officer.vikram@municipality.gov");
@@ -224,40 +255,100 @@ export default function OfficerLoginPage() {
                   </code>
                   ):
                 </p>
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-3 space-y-2.5">
                   <button
                     type="button"
                     disabled={loading}
                     onClick={() =>
                       applyDemoAccount("officer.vikram@municipality.gov")
                     }
-                    className={`rounded-lg border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 ${email === "officer.vikram@municipality.gov"
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                      }`}
+                    className={`w-full rounded-lg border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      email === "officer.vikram@municipality.gov"
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                    }`}
                   >
-                    <div className="font-bold">Vikram Deshmukh</div>
-                    <div className="font-mono text-[10px] text-slate-600">
-                      ADMIN • All Wards
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold">Vikram Deshmukh</span>
+                      <span className="font-mono text-[10px] text-slate-600">
+                        ADMIN • All Wards
+                      </span>
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() =>
-                      applyDemoAccount("collector.meera@municipality.gov")
-                    }
-                    className={`rounded-lg border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 ${email === "collector.meera@municipality.gov"
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                      }`}
-                  >
-                    <div className="font-bold">Meera Kulkarni</div>
-                    <div className="font-mono text-[10px] text-slate-600">
-                      TAX_COLLECTOR • Ward-07
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="demo-collector-select"
+                        className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600"
+                      >
+                        Tax Collectors
+                      </label>
+                      <select
+                        id="demo-collector-select"
+                        aria-label="Select demo tax collector account"
+                        disabled={loading}
+                        value={
+                          DEMO_COLLECTORS.some((c) => c.email === email)
+                            ? email
+                            : ""
+                        }
+                        onChange={(e) => {
+                          if (e.target.value) applyDemoAccount(e.target.value);
+                        }}
+                        className={`w-full rounded-lg border px-2.5 py-2 text-xs font-medium transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          DEMO_COLLECTORS.some((c) => c.email === email)
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                            : "border-slate-200 bg-white text-slate-700"
+                        }`}
+                      >
+                        <option value="" disabled>
+                          Select Tax Collector...
+                        </option>
+                        {DEMO_COLLECTORS.map((c) => (
+                          <option key={c.email} value={c.email}>
+                            {c.name} ({c.wards})
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                  </button>
+
+                    <div>
+                      <label
+                        htmlFor="demo-ward-user-select"
+                        className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-600"
+                      >
+                        Ward Users
+                      </label>
+                      <select
+                        id="demo-ward-user-select"
+                        aria-label="Select demo ward user account"
+                        disabled={loading}
+                        value={
+                          DEMO_WARD_USERS.some((u) => u.email === email)
+                            ? email
+                            : ""
+                        }
+                        onChange={(e) => {
+                          if (e.target.value) applyDemoAccount(e.target.value);
+                        }}
+                        className={`w-full rounded-lg border px-2.5 py-2 text-xs font-medium transition focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          DEMO_WARD_USERS.some((u) => u.email === email)
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                            : "border-slate-200 bg-white text-slate-700"
+                        }`}
+                      >
+                        <option value="" disabled>
+                          Select Ward User...
+                        </option>
+                        {DEMO_WARD_USERS.map((u) => (
+                          <option key={u.email} value={u.email}>
+                            {u.name} ({u.wards})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

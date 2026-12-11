@@ -61,8 +61,8 @@ export default function EditTaxModal({ tax, onClose }: EditTaxModalProps) {
   const computedTotal = Math.max(
     0,
     Number(baseAmount || 0) +
-      Number(penaltyAmount || 0) -
-      Number(rebateAmount || 0)
+    Number(penaltyAmount || 0) -
+    Number(rebateAmount || 0)
   );
 
   return (

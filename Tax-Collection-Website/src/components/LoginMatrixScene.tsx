@@ -17,12 +17,12 @@ interface Ripple {
   strength: number;
 }
 
-const COLOR_REST_LOW = new THREE.Color("#ecfdf5");
-const COLOR_REST_HIGH = new THREE.Color("#d1fae5");
-const COLOR_MINT = new THREE.Color("#a7f3d0");
-const COLOR_EMERALD_LIGHT = new THREE.Color("#6ee7b7");
-const COLOR_EMERALD_MID = new THREE.Color("#34d399");
-const COLOR_EMERALD_PEAK = new THREE.Color("#10b981");
+const COLOR_REST_LOW = new THREE.Color("#f0fdf4");
+const COLOR_REST_HIGH = new THREE.Color("#dcfce7");
+const COLOR_MINT = new THREE.Color("#86efac");
+const COLOR_EMERALD_MID = new THREE.Color("#10b981");
+const COLOR_EMERALD_DARK = new THREE.Color("#047857");
+const COLOR_EMERALD_DEEP = new THREE.Color("#064e3b");
 
 const LoginMatrixScene: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -62,12 +62,12 @@ const LoginMatrixScene: React.FC = () => {
     const getResponsiveCameraConfig = (w: number, h: number) => {
       const aspect = w / Math.max(h, 1);
       if (w < 480 || aspect < 1.1) {
-        return { fov: 48, baseCamX: 0, baseCamY: 4.8, baseCamZ: 9.8, lookY: 0.4 };
+        return { fov: 48, baseCamX: 0, baseCamY: 5.0, baseCamZ: 10.0, lookY: 0.82 };
       }
       if (w < 768) {
-        return { fov: 46, baseCamX: 0, baseCamY: 4.7, baseCamZ: 9.6, lookY: 0.35 };
+        return { fov: 46, baseCamX: 0, baseCamY: 4.9, baseCamZ: 9.8, lookY: 0.78 };
       }
-      return { fov: 44, baseCamX: 0, baseCamY: 4.6, baseCamZ: 9.4, lookY: 0.35 };
+      return { fov: 44, baseCamX: 0, baseCamY: 4.85, baseCamZ: 9.7, lookY: 0.78 };
     };
 
     let camConfig = getResponsiveCameraConfig(width, height);
@@ -80,19 +80,19 @@ const LoginMatrixScene: React.FC = () => {
     camera.position.set(camConfig.baseCamX, camConfig.baseCamY, camConfig.baseCamZ);
     camera.lookAt(0, camConfig.lookY, -1.0);
 
-    // Soft daylight 3D lighting so light-mint tile tops and bevels separate cleanly
-    const hemiLight = new THREE.HemisphereLight("#ffffff", "#a7f3d0", 1.35);
+    // Crisp daylight 3D lighting so bevels stay sharp while hover tiles darken cleanly
+    const hemiLight = new THREE.HemisphereLight("#ffffff", "#bbf7d0", 1.25);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight("#ffffff", 1.35);
+    const keyLight = new THREE.DirectionalLight("#ffffff", 1.15);
     keyLight.position.set(7, 6.5, 5.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight("#34d399", 0.95);
+    const rimLight = new THREE.DirectionalLight("#059669", 0.85);
     rimLight.position.set(-7, 4.5, -5);
     scene.add(rimLight);
 
-    const cursorLight = new THREE.PointLight("#10b981", 2.6, 14, 1.4);
+    const cursorLight = new THREE.PointLight("#047857", 1.4, 14, 1.4);
     cursorLight.position.set(0, 2.4, 0);
     scene.add(cursorLight);
 
@@ -100,10 +100,10 @@ const LoginMatrixScene: React.FC = () => {
     const geometry = new THREE.BoxGeometry(1.06, 0.36, 1.06);
     const material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.45,
-      metalness: 0.06,
-      emissive: new THREE.Color("#d1fae5"),
-      emissiveIntensity: 0.22,
+      roughness: 0.42,
+      metalness: 0.08,
+      emissive: new THREE.Color("#064e3b"),
+      emissiveIntensity: 0.04,
     });
 
     const mesh = new THREE.InstancedMesh(geometry, material, TILE_COUNT);
@@ -254,25 +254,25 @@ const LoginMatrixScene: React.FC = () => {
       out: THREE.Color
     ) => {
       const clamped = Math.max(0, Math.min(1, energy));
-      if (clamped <= 0.05) {
+      if (clamped <= 0.06) {
         out.copy(COLOR_REST_LOW).lerp(COLOR_REST_HIGH, waveNorm);
-      } else if (clamped < 0.34) {
-        out.copy(COLOR_REST_HIGH).lerp(COLOR_MINT, clamped / 0.34);
-      } else if (clamped < 0.6) {
-        out.copy(COLOR_MINT).lerp(COLOR_EMERALD_LIGHT, (clamped - 0.34) / 0.26);
-      } else if (clamped < 0.84) {
-        out
-          .copy(COLOR_EMERALD_LIGHT)
-          .lerp(COLOR_EMERALD_MID, (clamped - 0.6) / 0.24);
-      } else {
+      } else if (clamped < 0.32) {
+        out.copy(COLOR_REST_HIGH).lerp(COLOR_MINT, (clamped - 0.06) / 0.26);
+      } else if (clamped < 0.58) {
+        out.copy(COLOR_MINT).lerp(COLOR_EMERALD_MID, (clamped - 0.32) / 0.26);
+      } else if (clamped < 0.82) {
         out
           .copy(COLOR_EMERALD_MID)
-          .lerp(COLOR_EMERALD_PEAK, (clamped - 0.84) / 0.16);
+          .lerp(COLOR_EMERALD_DARK, (clamped - 0.58) / 0.24);
+      } else {
+        out
+          .copy(COLOR_EMERALD_DARK)
+          .lerp(COLOR_EMERALD_DEEP, (clamped - 0.82) / 0.18);
       }
 
-      // Softly blend outer perimeter tiles toward light mint-white
-      if (edgeFalloff < 0.95) {
-        out.lerp(COLOR_REST_LOW, (1 - edgeFalloff) * 0.72);
+      // Gently soften only unhovered back-horizon tiles
+      if (edgeFalloff < 0.95 && clamped < 0.35) {
+        out.lerp(COLOR_REST_LOW, (1 - edgeFalloff) * 0.45);
       }
     };
 
@@ -361,10 +361,11 @@ const LoginMatrixScene: React.FC = () => {
         const dz = z - blendFocusZ;
         const distSq = dx * dx + dz * dz;
         if (distSq < HOVER_RADIUS * HOVER_RADIUS * 2.4) {
-          const influence = Math.exp(-distSq / sigmaSq2) * edgeFalloff;
+          const rawInfluence = Math.exp(-distSq / sigmaSq2);
+          const influence = rawInfluence * edgeFalloff;
           const liftBoost = hasPointer ? 1.15 : 0.82;
           targetH += influence * liftBoost;
-          energy = Math.max(energy, influence * (hasPointer ? 0.98 : 0.84));
+          energy = Math.max(energy, rawInfluence * (hasPointer ? 1.0 : 0.78));
           targetRotX += Math.max(-0.24, Math.min(0.24, dz * influence * 0.1));
           targetRotZ += Math.max(-0.24, Math.min(0.24, -dx * influence * 0.1));
         }
